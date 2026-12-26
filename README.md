@@ -8,12 +8,12 @@
 | --- | --- |
 | 启动与存储 | `aboot` → 静默 `lk2nd` → Linux 7.3.11 → Android 24.0；`system`/`vendor`/`product` 为 EROFS，`/data` 为加密 F2FS（`dm-default-key`），`cache` 为干净 `ext4` |
 | 主屏与背光 | 480×640 GC9503V DSI 面板，PMIC PWM 背光；开机保留原厂 CAT 启动图，关机无残留 Logo |
-| 外置附屏 | 128×128 SPI 副屏（`cat-s22flip-cover.ko` + `s22flip-coverd`）；`v57` 已升级低亮配色、原版风格布局、随主屏亮度缩放（24%–60%）与霍尔双向防抖，待真机复核 |
+| 外置附屏 | 128×128 SPI 副屏（`cat-s22flip-cover.ko` + `s22flip-coverd`）；`v60`/`v61` 已改用 GPIO 12 `pwm-gpio` + `pwm-leds`（2 kHz、`20..110` 随主屏亮度缩放）、亮屏期间临时 wakelock（避免早睡期 `LED_CORE_SUSPENDRESUME` 立即熄屏，固定 `6s` 超时），待用户拔线实测观感 |
 | GPU 与图形 | Adreno 306（Mesa Freedreno / `fd3`）OpenGL ES 硬件加速，关闭 16-bit RGB_565 任务快照以避免花屏 |
 | 视频硬解/硬编 | Venus V4L2 硬件编解码（H.264 / VP8 / HEVC 解码，H.264 编码） |
 | 摄像头 | GC5035（后置 5MP）与 GC02M2（前置 2MP），经 CAMSS + 自定义 Camera HAL 预览与拍照 |
 | 音频与通话 | AW88194 功放、QDSP6 / `q6voice` 语音通路与自定义 AIDL Radio HAL（通话、短信、移动数据 `wwan0`） |
-| 无线与传感器 | WCN3620 Wi-Fi / 蓝牙、STK8BA50 加速度计与 STK3310 光距传感器（已关闭无用自动旋转持续轮询以省 CPU） |
+| 无线与传感器 | WCN3620 Wi-Fi / 蓝牙（`v61` 已修复开机 `CMD_STA_START_FAILURE` 竞态，重启后自动重连）、STK8BA50 加速度计与 STK3310 光距传感器（已关闭无用自动旋转持续轮询以省 CPU） |
 | 键盘与翻盖 | 实体九宫格矩阵键盘、`SW_LID` 翻盖霍尔开关 |
 | 安全与性能 | SELinux Enforcing、本地私钥签名（`release-keys`）、已精简内置冗余应用与启用 LZ4 ZRAM |
 | USB / ADB | 已验证：`user` / `release-keys` / SELinux Enforcing 下有线 `adb`（`18d1:4ee7`）与 MTP（`18d1:4ee1`）正常枚举，`vendor.usb-gadget-hal` 正常接管 `ci_hdrc.0`，USB 设置不再崩溃 |
@@ -21,7 +21,8 @@
 ### 已知待办
 
 - Wi-Fi 联网检测地址（`NetworkStack`）与默认 NTP 服务器仍沿用 AOSP 默认值（`connectivitycheck.gstatic.com` / `time.android.com`）。
-- 外屏背光在硬件与原厂内核中均为纯开关（GPIO 12），当前通过配色与软件亮度缩放控制观感，纯黑底仍会有少量 LCD 漏光。
+- 外屏背光在原厂内核中为纯开关（GPIO 12），`v60` 起改为软件 `pwm-gpio`（2 kHz）调光，仍需真机拔线确认亮度观感与硬件滤波表现。
+- 深度休眠下打开翻盖偶发数秒延迟亮屏，待进一步排查 `remoteproc`/面板/背光 resume 耗时。
 
 ## 安装
 

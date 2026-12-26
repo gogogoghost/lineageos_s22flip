@@ -9,5 +9,6 @@ external/v4l2_codec2	6685af1c65467d0b550d7b904418f65059bc3cbb	patches/external-v
 frameworks/base	a13cf5bff16adc794aabde96c1855f2851fcbd4f	patches/frameworks-base.patch
 hardware/interfaces	a0221f11248a924532444fc7de85d41998b9fe1e	patches/hardware-interfaces.patch
 hardware/mainline/common	6756f564191965dc918b4ac127f4c5242778c70a	patches/hardware-mainline-common.patch
+packages/modules/Wifi	a037b186db71f3a2de964875925f026842c24d6f	patches/packages-modules-Wifi.patch
 system/vold	98ced3cebfbd68ac216f0ed2a13e450fe237363c	patches/system-vold.patch
 kernel/cat/s22flip	5e357b17c0c27529e0b1b9f1cf9abac3050b4d6f	patches/kernel-cat-s22flip.patch

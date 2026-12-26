@@ -50,11 +50,50 @@ m -j"$jobs" bootimage recoveryimage vbmetaimage vbmeta_systemimage superimage
 popd >/dev/null
 
 prod_out="$android/out/target/product/s22flip"
-for img in boot.img recovery.img vbmeta.img vbmeta_system.img super.img; do
+for img in recovery.img vbmeta.img vbmeta_system.img super.img; do
     cp -f "$prod_out/$img" "$out_dir/$img"
 done
 
-# 3. Optionally build combined boot image (512 KiB padded lk2nd + sub-boot).
+# 3. Repack boot.img as Android Boot Header v0 (~13 MiB, Image.gz-dtb,
+# ramdisk_offset 0x03600000). lk2nd-v2-20.0 rejects the 64 MiB Header v2 image
+# emitted by `m bootimage` and drops back to lk2nd fastboot.
+host_bin="$android/out/host/linux-x86/bin"
+boot_unpack="$out_dir/.boot-v2-unpack"
+rm -rf "$boot_unpack"
+mkdir -p "$boot_unpack"
+"$host_bin/unpack_bootimg" --boot_img "$prod_out/boot.img" --out "$boot_unpack" >/dev/null
+IFS=$'\t' read -r boot_cmdline os_version os_patch_level < <(python3 - "$prod_out/boot.img" <<'PY'
+import struct, sys
+with open(sys.argv[1], "rb") as f:
+    hdr = f.read(1660)
+osver = struct.unpack("<I", hdr[44:48])[0]
+a = (osver >> 25) & 0x7f
+b = (osver >> 18) & 0x7f
+c = (osver >> 11) & 0x7f
+y = 2000 + ((osver >> 4) & 0x7f)
+m = osver & 0xf
+cmd = hdr[64:576].split(b"\x00", 1)[0].decode()
+extra = hdr[608:1632].split(b"\x00", 1)[0].decode()
+full_cmd = (cmd + " " + extra).strip()
+print(f"{full_cmd}\t{a}.{b}.{c}\t{y:04d}-{m:02d}")
+PY
+)
+"$host_bin/mkbootimg" \
+    --header_version 0 \
+    --kernel "$kout/Image.gz-dtb" \
+    --ramdisk "$boot_unpack/ramdisk" \
+    --cmdline "$boot_cmdline" \
+    --base 0x80000000 \
+    --kernel_offset 0x00200000 \
+    --ramdisk_offset 0x03600000 \
+    --tags_offset 0x00000100 \
+    --pagesize 2048 \
+    --os_version "$os_version" \
+    --os_patch_level "$os_patch_level" \
+    --output "$out_dir/boot.img"
+rm -rf "$boot_unpack"
+
+# 4. Optionally build combined boot image (512 KiB padded lk2nd + sub-boot).
 if [[ -n "$lk2nd_img" ]]; then
     lk2nd_abs=$(realpath -e -- "$lk2nd_img")
     lk_size=$(stat -c%s "$lk2nd_abs")

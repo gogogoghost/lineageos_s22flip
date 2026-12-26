@@ -5,10 +5,13 @@ Cat S22 Flip 原厂固件采用 32 位内核（Linux 4.9），无法直接引导
 ```text
 原厂 aboot (32-bit, 未改动)
   └─> 静默 lk2nd-v2-20.0 (boot 分区 0..512 KiB, 跳过正常启动文本/Logo)
-        └─> 标准 ARM64 boot.img (boot 分区 512 KiB..64 MiB)
+        └─> Header v0 ARM64 boot.img (boot 分区 512 KiB..~13 MiB, Image.gz-dtb)
               └─> Linux 7.3.11 (quiet loglevel=0 console=null)
                     └─> LineageOS 24.0 (user / release-keys / SELinux Enforcing)
 ```
+
+> [!IMPORTANT]
+> `lk2nd-v2-20.0` **要求子 `boot.img` 使用 Android Boot Header v0**（`Image.gz-dtb`、`--base 0x80000000`、`--kernel_offset 0x00200000`、`--ramdisk_offset 0x03600000`、`--tags_offset 0x00000100`、`--pagesize 2048`，约 `13 MiB`）。`m bootimage` 默认生成的 `64 MiB` Header v2 镜像会被 `lk2nd` 拒绝并退回 `lk2nd-msm8952` fastboot；[scripts/build.sh](../scripts/build.sh) 已自动重打包为 Header v0。
 
 ## 静默 `lk2nd` 补丁
 

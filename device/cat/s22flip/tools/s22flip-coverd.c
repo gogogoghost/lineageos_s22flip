@@ -25,16 +25,21 @@
 #define FB_DEV "/dev/graphics/fb1"
 #define FB_BLANK "/sys/class/graphics/fb1/blank"
 #define EXT_BL "/sys/class/leds/white:ext_backlight/brightness"
+#define EXT_BL_MAX "/sys/class/leds/white:ext_backlight/max_brightness"
+#define WAKE_LOCK "/sys/power/wake_lock"
+#define WAKE_UNLOCK "/sys/power/wake_unlock"
+#define WAKE_LOCK_NAME "s22flip_coverd\n"
 #define MAIN_BL "/sys/class/backlight/backlight/brightness"
 #define MAIN_BL_MAX "/sys/class/backlight/backlight/max_brightness"
 #define BAT_CAP "/sys/class/power_supply/pm8916-bms-vm/capacity"
 #define CHG_ON "/sys/class/power_supply/pm8916-lbc-chgr/online"
 
-#define BL_TIMEOUT_SEC 8
+#define BL_TIMEOUT_SEC 6
 #define LID_DEBOUNCE_MS 80
-#define PCT_MIN 24
-#define PCT_MAX 60
-#define PCT_DEFAULT 36
+/* Cover PWM brightness range on 0..255 pwm-leds (tracked from main screen). */
+#define PWM_MIN 20
+#define PWM_MAX 110
+#define PWM_DEFAULT 45
 
 static volatile sig_atomic_t g_stop = 0;
 static void on_sig(int s) { (void)s; g_stop = 1; }
@@ -156,18 +161,36 @@ static int64_t monotonic_ms(void) {
     return (int64_t)ts.tv_sec * 1000LL + ts.tv_nsec / 1000000LL;
 }
 
-/* Updates cached cover luminance % when main screen backlight is on (>0). */
-static int sample_cover_pct(int current_pct) {
+/* Returns target PWM brightness (PWM_MIN..PWM_MAX) scaled from main backlight. */
+static int sample_cover_pwm(int current_pwm) {
     int max_bl = read_int(MAIN_BL_MAX, 0);
     int cur_bl = read_int(MAIN_BL, -1);
     if (max_bl > 0 && cur_bl > 0) {
         if (cur_bl > max_bl) cur_bl = max_bl;
-        int pct = PCT_MIN + ((PCT_MAX - PCT_MIN) * cur_bl) / max_bl;
-        if (pct < PCT_MIN) pct = PCT_MIN;
-        if (pct > PCT_MAX) pct = PCT_MAX;
-        return pct;
+        int pwm = PWM_MIN + ((PWM_MAX - PWM_MIN) * cur_bl) / max_bl;
+        if (pwm < PWM_MIN) pwm = PWM_MIN;
+        if (pwm > PWM_MAX) pwm = PWM_MAX;
+        return pwm;
     }
-    return current_pct;
+    return current_pwm;
+}
+
+static void hold_wakelock(int on) {
+    write_str(on ? WAKE_LOCK : WAKE_UNLOCK, WAKE_LOCK_NAME);
+}
+
+static void set_ext_bl(int pwm_val) {
+    char buf[16];
+    if (pwm_val <= 0) {
+        write_str(EXT_BL, "0\n");
+        return;
+    }
+    int ext_max = read_int(EXT_BL_MAX, 1);
+    int out = (ext_max <= 1) ? 1 : ((pwm_val * ext_max) / 255);
+    if (out < 1) out = 1;
+    if (out > ext_max) out = ext_max;
+    snprintf(buf, sizeof(buf), "%d\n", out);
+    write_str(EXT_BL, buf);
 }
 
 static void clear_fb(int fb_fd) {
@@ -177,16 +200,16 @@ static void clear_fb(int fb_fd) {
     (void)write(fb_fd, fb, sizeof(fb));
 }
 
-static void render_frame(int fb_fd, int pct) {
+static void render_frame(int fb_fd) {
     uint16_t fb[W * H];
     memset(fb, 0, sizeof(fb));
 
-    /* Soft stock-inspired palette scaled by main screen brightness (pct = 24..60%) */
-    uint16_t fg_main = rgb565_scaled(235, 238, 240, pct);
-    uint16_t fg_dim  = rgb565_scaled(150, 185, 200, pct);
-    uint16_t fg_bat  = rgb565_scaled(90, 210, 120, pct);
-    uint16_t fg_low  = rgb565_scaled(235, 110, 90, pct);
-    uint16_t fg_line = rgb565_scaled(70, 110, 120, pct);
+    /* Clean stock-inspired palette; hardware PWM on GPIO12 controls backlight glow */
+    uint16_t fg_main = rgb565_scaled(230, 235, 240, 100);
+    uint16_t fg_dim  = rgb565_scaled(135, 180, 200, 100);
+    uint16_t fg_bat  = rgb565_scaled(85, 220, 120, 100);
+    uint16_t fg_low  = rgb565_scaled(235, 105, 85, 100);
+    uint16_t fg_line = rgb565_scaled(55, 105, 120, 100);
 
     time_t now = time(NULL);
     struct tm tm;
@@ -298,18 +321,19 @@ int main(int argc, char **argv) {
         return 1;
     }
 
-    int cover_pct = sample_cover_pct(PCT_DEFAULT);
+    int cover_pwm = sample_cover_pwm(PWM_DEFAULT);
     write_str(FB_BLANK, "0\n");
 
     if (oneshot) {
-        render_frame(fb_fd, cover_pct);
-        write_str(EXT_BL, "1\n");
+        render_frame(fb_fd);
+        set_ext_bl(cover_pwm);
         close(fb_fd);
         return 0;
     }
 
-    /* Ensure cover backlight is off and fb1 is black on startup */
-    write_str(EXT_BL, "0\n");
+    /* Ensure cover backlight is off, wakelock released, and fb1 is black on startup */
+    set_ext_bl(0);
+    hold_wakelock(0);
     clear_fb(fb_fd);
 
     int lid_fd = find_lid_fd();
@@ -348,13 +372,14 @@ int main(int argc, char **argv) {
                         drain_lid_events(lid_fd);
                         if (read_lid_state(lid_fd)) {
                             lid_closed = 1;
-                            cover_pct = sample_cover_pct(cover_pct);
+                            cover_pwm = sample_cover_pwm(cover_pwm);
                             time_t now = time(NULL);
                             struct tm tm;
                             localtime_r(&now, &tm);
                             last_min = tm.tm_min;
-                            render_frame(fb_fd, cover_pct);
-                            write_str(EXT_BL, "1\n");
+                            hold_wakelock(1);
+                            render_frame(fb_fd);
+                            set_ext_bl(cover_pwm);
                             bl_on = 1;
                             bl_off_ms = monotonic_ms() + BL_TIMEOUT_SEC * 1000LL;
                         }
@@ -364,8 +389,9 @@ int main(int argc, char **argv) {
                         drain_lid_events(lid_fd);
                         if (!read_lid_state(lid_fd)) {
                             lid_closed = 0;
-                            write_str(EXT_BL, "0\n");
+                            set_ext_bl(0);
                             clear_fb(fb_fd);
+                            hold_wakelock(0);
                             bl_on = 0;
                             bl_off_ms = 0;
                         }
@@ -380,15 +406,16 @@ int main(int argc, char **argv) {
 
         if (!lid_closed) {
             /* Track active main screen brightness while phone is open */
-            cover_pct = sample_cover_pct(cover_pct);
+            cover_pwm = sample_cover_pwm(cover_pwm);
             continue;
         }
 
         if (bl_on) {
             int64_t mono = monotonic_ms();
             if (bl_off_ms > 0 && mono >= bl_off_ms) {
-                write_str(EXT_BL, "0\n");
+                set_ext_bl(0);
                 clear_fb(fb_fd);
+                hold_wakelock(0);
                 bl_on = 0;
                 bl_off_ms = 0;
             } else {
@@ -397,14 +424,15 @@ int main(int argc, char **argv) {
                 localtime_r(&now, &tm);
                 if (tm.tm_min != last_min) {
                     last_min = tm.tm_min;
-                    render_frame(fb_fd, cover_pct);
+                    render_frame(fb_fd);
                 }
             }
         }
     }
 
-    write_str(EXT_BL, "0\n");
+    set_ext_bl(0);
     clear_fb(fb_fd);
+    hold_wakelock(0);
     if (lid_fd >= 0) close(lid_fd);
     close(fb_fd);
     return 0;

@@ -2159,10 +2159,10 @@ index 000000000..92d808a5f
 +};
 diff --git a/arch/arm64/boot/dts/qcom/qm215-cat-s22flip.dts b/arch/arm64/boot/dts/qcom/qm215-cat-s22flip.dts
 new file mode 100644
-index 000000000..dc83cbc9b
+index 000000000..6fd695be9
 --- /dev/null
 +++ b/arch/arm64/boot/dts/qcom/qm215-cat-s22flip.dts
-@@ -0,0 +1,1381 @@
+@@ -0,0 +1,1394 @@
 +// SPDX-License-Identifier: GPL-2.0-only
 +/dts-v1/;
 +
@@ -2355,9 +2355,30 @@ index 000000000..dc83cbc9b
 +				MATRIX_KEY(4, 4, KEY_NUMERIC_A)>;
 +	};
 +
++	ext_bl_pwm: pwm-ext-backlight {
++		compatible = "pwm-gpio";
++		#pwm-cells = <3>;
++		gpios = <&tlmm 12 GPIO_ACTIVE_HIGH>;
++		pinctrl-0 = <&ext_backlight_default>;
++		pinctrl-names = "default";
++	};
++
++	pwm-leds {
++		compatible = "pwm-leds";
++
++		led-ext-backlight {
++			label = "white:ext_backlight";
++			function = LED_FUNCTION_BACKLIGHT;
++			color = <LED_COLOR_ID_WHITE>;
++			pwms = <&ext_bl_pwm 0 500000 0>;
++			max-brightness = <255>;
++			default-state = "off";
++		};
++	};
++
 +	leds {
 +		compatible = "gpio-leds";
-+		pinctrl-0 = <&kbd_backlight_default &ext_backlight_default &torch_default>;
++		pinctrl-0 = <&kbd_backlight_default &torch_default>;
 +		pinctrl-names = "default";
 +
 +		led-kbd-backlight {
@@ -2365,14 +2386,6 @@ index 000000000..dc83cbc9b
 +			function = LED_FUNCTION_KBD_BACKLIGHT;
 +			color = <LED_COLOR_ID_WHITE>;
 +			gpios = <&tlmm 130 GPIO_ACTIVE_HIGH>;
-+			default-state = "off";
-+		};
-+
-+		led-ext-backlight {
-+			label = "white:ext_backlight";
-+			function = LED_FUNCTION_BACKLIGHT;
-+			color = <LED_COLOR_ID_WHITE>;
-+			gpios = <&tlmm 12 GPIO_ACTIVE_HIGH>;
 +			default-state = "off";
 +		};
 +

@@ -1,0 +1,32 @@
+diff --git a/service/java/com/android/server/wifi/ActiveModeWarden.java b/service/java/com/android/server/wifi/ActiveModeWarden.java
+index 606f151..61d958d 100644
+--- a/service/java/com/android/server/wifi/ActiveModeWarden.java
++++ b/service/java/com/android/server/wifi/ActiveModeWarden.java
+@@ -2020,6 +2020,7 @@ public class ActiveModeWarden {
+         private boolean mIsInEmergencyCall = false;
+         private boolean mIsInEmergencyCallbackMode = false;
+         private boolean mIsEmergencyScanInProgress = false;
++        private int mStaStartRetryCount = 0;
+ 
+         WifiController() {
+             super(TAG, mLooper);
+@@ -2875,6 +2876,19 @@ public class ActiveModeWarden {
+                         if (!hasAnyModeManager()) {
+                             mWifiInjector.getSelfRecovery().onWifiStopped();
+                             log("STA disabled, return to DisabledState.");
++                            if (msg.what == CMD_STA_START_FAILURE
++                                    && shouldEnableSta()
++                                    && mSettingsStore.isWifiToggleEnabled()
++                                    && mStaStartRetryCount < 6) {
++                                mStaStartRetryCount++;
++                                log("Retry STA start #" + mStaStartRetryCount + " in 4000ms");
++                                sendMessageDelayed(
++                                        obtainMessage(CMD_WIFI_TOGGLED,
++                                                mFacade.getSettingsWorkSource(mContext)),
++                                        4000);
++                            } else {
++                                mStaStartRetryCount = 0;
++                            }
+                             transitionTo(mDisabledState);
+                         } else {
+                             log("STA disabled, remain in EnabledState.");

@@ -25,3 +25,7 @@ r_dir_file(s22flip_coverd, sysfs_batteryinfo)
 
 # Main screen backlight brightness (for adaptive cover display dimming)
 r_dir_file(s22flip_coverd, vendor_sysfs_backlight)
+
+# Hold a short wakelock while the cover display is lit so LED_CORE_SUSPENDRESUME
+# does not immediately turn the PWM backlight off during early suspend.
+wakelock_use(s22flip_coverd)
