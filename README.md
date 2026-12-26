@@ -16,7 +16,7 @@
 | 无线与传感器 | WCN3620 Wi-Fi / 蓝牙、STK8BA50 加速度计与 STK3310 光距传感器（已关闭无用自动旋转持续轮询以省 CPU） |
 | 键盘与翻盖 | 实体九宫格矩阵键盘、`SW_LID` 翻盖霍尔开关 |
 | 安全与性能 | SELinux Enforcing、本地私钥签名（`release-keys`）、已精简内置冗余应用与启用 LZ4 ZRAM |
-| USB / ADB | `v57` 已修复 `vendor.usb.configfs` 与 `s22flip_usb_gadget` 冲突及 `GadgetFunction::NONE` 错误返回，待真机复核 |
+| USB / ADB | 已验证：`user` / `release-keys` / SELinux Enforcing 下有线 `adb`（`18d1:4ee7`）与 MTP（`18d1:4ee1`）正常枚举，`vendor.usb-gadget-hal` 正常接管 `ci_hdrc.0`，USB 设置不再崩溃 |
 
 ### 已知待办
 
