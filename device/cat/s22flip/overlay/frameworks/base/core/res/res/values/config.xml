@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<resources>
+    <bool name="config_lidControlsSleep">true</bool>
+    <!-- Flip phone with portrait keypad: disable continuous accelerometer polling
+         from WindowOrientationListener (67ms) and FaceDownDetector (71ms), which
+         kept sensors-service burning ~8.5% CPU at idle over I2C poll mode. -->
+    <bool name="config_supportAutoRotation">false</bool>
+    <bool name="config_flipToScreenOffEnabled">false</bool>
+    <!-- overlay-go enables 16-bit RGB_565 snapshots, which render corrupted
+         480x612 ImeScreenshot buffers on Adreno 306 (freedreno FD306A). -->
+    <bool name="config_use16BitTaskSnapshotPixelFormat">false</bool>
+</resources>

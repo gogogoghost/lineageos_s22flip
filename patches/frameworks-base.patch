@@ -1,0 +1,14 @@
+diff --git a/services/core/java/com/android/server/notification/NotificationAttentionHelper.java b/services/core/java/com/android/server/notification/NotificationAttentionHelper.java
+index 912d0a140..8a4bcf666 100644
+--- a/services/core/java/com/android/server/notification/NotificationAttentionHelper.java
++++ b/services/core/java/com/android/server/notification/NotificationAttentionHelper.java
+@@ -1096,7 +1096,8 @@ public final class NotificationAttentionHelper {
+ 
+         if (favoritesIncomingCallLights()) {
+             if (!isCallLight(ledNotification) || mUserPresent || isInCall()) {
+-                if (!mLineageNotificationLights.showLightsScreenOn()) {
++                if (mLineageNotificationLights != null
++                        && !mLineageNotificationLights.showLightsScreenOn()) {
+                     stopPriorityNotificationLight();
+                 }
+             }

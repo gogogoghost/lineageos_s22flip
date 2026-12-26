@@ -1,0 +1,46 @@
+# SPDX-License-Identifier: Apache-2.0
+# Executables
+/(vendor|system/vendor)/bin/hw/android\.hardware\.camera\.provider-service\.s22flip	u:object_r:hal_camera_default_exec:s0
+/(vendor|system/vendor)/bin/hw/android\.hardware\.radio-service\.s22flip		u:object_r:hal_radio_default_exec:s0
+/(vendor|system/vendor)/bin/rmtfs							u:object_r:s22flip_rmtfs_exec:s0
+/(vendor|system/vendor)/bin/tqftpserv							u:object_r:s22flip_tqftpserv_exec:s0
+/(vendor|system/vendor)/bin/s22flip-coverd						u:object_r:s22flip_coverd_exec:s0
+/(vendor|system/vendor)/bin/s22flip-hw-init\.sh						u:object_r:s22flip_hw_init_exec:s0
+/(vendor|system/vendor)/bin/s22flip-voice						u:object_r:s22flip_voice_exec:s0
+
+# Device nodes
+/dev/qcom_rmtfs_mem[0-9]+	u:object_r:rmtfs_mem_device:s0
+/dev/ttyMSM0			u:object_r:serial_device:s0
+
+# Block devices (Cat S22 Flip eMMC partition map)
+/dev/block/mmcblk0p1		u:object_r:modem_block_device:s0
+/dev/block/mmcblk0p3		u:object_r:modem_block_device:s0
+/dev/block/mmcblk0p13		u:object_r:modem_block_device:s0
+/dev/block/mmcblk0p24		u:object_r:modem_block_device:s0
+/dev/block/mmcblk0p25		u:object_r:modem_block_device:s0
+/dev/block/mmcblk0p26		u:object_r:persist_block_device:s0
+/dev/block/mmcblk0p27		u:object_r:misc_block_device:s0
+/dev/block/mmcblk0p40		u:object_r:metadata_block_device:s0
+/dev/block/mmcblk0p41		u:object_r:cache_block_device:s0
+/dev/block/mmcblk0p51		u:object_r:boot_block_device:s0
+/dev/block/mmcblk0p52		u:object_r:recovery_block_device:s0
+/dev/block/mmcblk0p55		u:object_r:super_block_device:s0
+/dev/block/mmcblk0p56		u:object_r:userdata_block_device:s0
+
+/dev/block/by-name/modem	u:object_r:modem_block_device:s0
+/dev/block/by-name/fsg		u:object_r:modem_block_device:s0
+/dev/block/by-name/fsc		u:object_r:modem_block_device:s0
+/dev/block/by-name/modemst1	u:object_r:modem_block_device:s0
+/dev/block/by-name/modemst2	u:object_r:modem_block_device:s0
+/dev/block/by-name/persist	u:object_r:persist_block_device:s0
+/dev/block/by-name/misc		u:object_r:misc_block_device:s0
+/dev/block/by-name/metadata	u:object_r:metadata_block_device:s0
+/dev/block/by-name/cache	u:object_r:cache_block_device:s0
+/dev/block/by-name/boot		u:object_r:boot_block_device:s0
+/dev/block/by-name/recovery	u:object_r:recovery_block_device:s0
+/dev/block/by-name/super	u:object_r:super_block_device:s0
+/dev/block/by-name/userdata	u:object_r:userdata_block_device:s0
+
+# Vendor daemon data & firmware staging
+/data/vendor/tmp/tqftpserv(/.*)?	u:object_r:vendor_tqftpserv_data_file:s0
+/mnt/s22flip_fw(/.*)?			u:object_r:vendor_s22flip_fw_file:s0

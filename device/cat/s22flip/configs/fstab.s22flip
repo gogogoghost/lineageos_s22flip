@@ -1,0 +1,15 @@
+# SPDX-License-Identifier: Apache-2.0
+# <block device> <mount point> <type> <mount flags> <fs_mgr flags>
+system /system erofs ro wait,logical,first_stage_mount,avb=vbmeta_system
+vendor /vendor erofs ro wait,logical,first_stage_mount,avb=vbmeta
+product /product erofs ro wait,logical,first_stage_mount,avb=vbmeta_system
+/dev/block/by-name/metadata /metadata ext4 noatime,nosuid,nodev,discard wait,check,formattable,first_stage_mount
+/dev/block/by-name/userdata /data f2fs noatime,nosuid,nodev wait,check,quota,latemount,formattable,fileencryption=aes-256-xts:aes-256-cts:v2,keydirectory=/metadata/vold/metadata_encryption
+/dev/block/by-name/cache /cache ext4 noatime,nosuid,nodev wait,check,formattable
+/dev/block/by-name/misc /misc emmc defaults defaults
+/dev/block/by-name/boot /boot emmc defaults defaults
+/dev/block/by-name/recovery /recovery emmc defaults defaults
+/dev/block/by-name/dtbo /dtbo emmc defaults defaults
+/dev/block/by-name/vbmeta /vbmeta emmc defaults defaults
+/dev/block/by-name/vbmeta_system /vbmeta_system emmc defaults defaults
+/dev/block/zram0 none swap defaults zramsize=100%

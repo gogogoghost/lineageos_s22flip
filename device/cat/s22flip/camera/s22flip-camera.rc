@@ -1,0 +1,8 @@
+service vendor.camera.provider.s22flip /vendor/bin/hw/android.hardware.camera.provider-service.s22flip
+    interface aidl android.hardware.camera.provider.ICameraProvider/internal/0
+    class late_start
+    user cameraserver
+    group audio camera input media drmrpc
+    ioprio rt 4
+    capabilities SYS_NICE
+    disabled

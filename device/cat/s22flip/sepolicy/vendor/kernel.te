@@ -1,0 +1,19 @@
+# SPDX-License-Identifier: Apache-2.0
+# kdevtmpfs touches internal devtmpfs; Android ueventd manages /dev tmpfs.
+dontaudit kernel device:dir { add_name create remove_name rmdir setattr write };
+dontaudit kernel device:blk_file { create setattr unlink };
+dontaudit kernel device:chr_file { create setattr unlink };
+
+# Keyring lookup for finit_module() called from s22flip_hw_init
+allow kernel s22flip_hw_init:key search;
+
+# Firmware loading via /mnt/s22flip_fw (tmpfs labeled vendor_s22flip_fw_file)
+# and symlinks into /mnt/modem_fw (vfat). Avoids kernel access to mnt_vendor_file.
+allow kernel tmpfs:dir search;
+allow kernel vendor_s22flip_fw_file:dir r_dir_perms;
+allow kernel vendor_s22flip_fw_file:file r_file_perms;
+allow kernel vendor_s22flip_fw_file:lnk_file read;
+allow kernel vendor_s22flip_fw_file:system firmware_load;
+allow kernel vfat:dir r_dir_perms;
+allow kernel vfat:file r_file_perms;
+allow kernel vfat:system firmware_load;

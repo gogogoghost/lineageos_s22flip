@@ -1,0 +1,74 @@
+# SPDX-License-Identifier: Apache-2.0
+
+import /vendor/etc/init/hw/init.mainline.rc
+
+on early-boot
+    wait /dev/dri/card0 5
+    setprop sys.usb.controller ci_hdrc.0
+
+on fs
+    mount_all /vendor/etc/fstab.s22flip --early
+
+on late-fs
+    mount_all /vendor/etc/fstab.s22flip --late
+
+on post-fs-data
+    mkdir /data/vendor/tmp 0755 root root
+    mkdir /data/vendor/tmp/tqftpserv 0755 root root
+    restorecon_recursive /data/vendor/tmp/tqftpserv
+    # Disable swap readahead for ZRAM (avoids decompressing 8 pages per swap-in).
+    write /proc/sys/vm/page-cluster 0
+    swapon_all /vendor/etc/fstab.s22flip
+
+on boot
+    mkdir /mnt/modem_fw 0755 root root
+    mkdir /mnt/s22flip_fw 0755 root root
+    mkdir /mnt/vendor/persist_fw 0755 root root
+    mkdir /mnt/s22flip_fw/wlan 0755 root root
+    mkdir /mnt/s22flip_fw/wlan/prima 0755 root root
+    mkdir /mnt/s22flip_fw/qcom 0755 root root
+    restorecon_recursive /mnt/s22flip_fw
+    mount vfat /dev/block/by-name/modem /mnt/modem_fw ro
+    mount ext4 /dev/block/by-name/persist /mnt/vendor/persist_fw ro
+    chown system system /sys/class/backlight/backlight/bl_power
+    chmod 0664 /sys/class/backlight/backlight/bl_power
+    start s22flip_hw_init
+
+on property:vendor.s22flip.modem_ready=1
+    start s22flip_rmtfs
+    start s22flip_tqftpserv
+    start s22flip_coverd
+    start vendor.camera.provider.s22flip
+
+on property:vendor.s22flip.hw_ready=1
+    restart vendor.audio-hal-aidl
+    restart vendor.camera.provider.s22flip
+    restart android-hardware-media-c2-v4l2-hal
+
+on property:vendor.s22flip.cameraserver_ready=1
+    restart cameraserver
+
+service s22flip_hw_init /vendor/bin/s22flip-hw-init.sh
+    class main
+    user root
+    group root system
+    oneshot
+    disabled
+
+service s22flip_rmtfs /vendor/bin/rmtfs -r -P -s
+    class late_start
+    user root
+    group root system
+    disabled
+
+service s22flip_tqftpserv /vendor/bin/tqftpserv
+    class late_start
+    user root
+    group root system
+    disabled
+
+service s22flip_coverd /vendor/bin/s22flip-coverd
+    class late_start
+    user root
+    group root graphics input
+    disabled

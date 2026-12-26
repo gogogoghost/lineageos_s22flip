@@ -1,0 +1,88 @@
+diff --git a/android/mesa3d_cross.mk b/android/mesa3d_cross.mk
+index 4776f01..3d5e4a6 100644
+--- a/android/mesa3d_cross.mk
++++ b/android/mesa3d_cross.mk
+@@ -82,8 +82,12 @@ MESA3D_GLES_BINS := \
+     $($(M_TARGET_PREFIX)MESA3D_LIBGLESV1_BIN) \
+     $($(M_TARGET_PREFIX)MESA3D_LIBGLESV2_BIN) \
+ 
++MESON_HOST_TOOLS_DIR := $(if $(strip $(BOARD_MESA3D_HOST_TOOLS_DIR)),$(abspath $(BOARD_MESA3D_HOST_TOOLS_DIR)))
++MESON_HOST_ENV := $(if $(MESON_HOST_TOOLS_DIR),PYTHONPATH="$(MESON_HOST_TOOLS_DIR)/usr/lib/python3/dist-packages") \
++    PATH=$(if $(MESON_HOST_TOOLS_DIR),$(MESON_HOST_TOOLS_DIR)/usr/bin:)$(AOSP_ABSOLUTE_PATH)/prebuilts/mesa-build-dep/bin:/usr/bin:/usr/local/bin:/bin:/sbin:$$PATH
++
+ MESON_GEN_NINJA := \
+-	cd $(MESON_OUT_DIR) && PATH=$(AOSP_ABSOLUTE_PATH)/prebuilts/mesa-build-dep/bin:/usr/bin:/usr/local/bin:$$PATH meson ./build \
++	cd $(MESON_OUT_DIR) && $(MESON_HOST_ENV) meson ./build \
+ 	--cross-file $(call relative-to-absolute,$(MESON_GEN_DIR))/aosp_cross        \
+ 	--buildtype=release                                                          \
+ 	-Dplatforms=android                                                          \
+@@ -101,7 +105,7 @@ MESON_GEN_NINJA := \
+ 	-Dandroid-libbacktrace=disabled                                              \
+ 	$(BOARD_MESA3D_MESON_ARGS)                                                   \
+ 
+-MESON_BUILD := PATH=$(AOSP_ABSOLUTE_PATH)/prebuilts/mesa-build-dep/bin:/usr/bin:/bin:/sbin:$$PATH ninja -C $(MESON_OUT_DIR)/build
++MESON_BUILD := $(MESON_HOST_ENV) ninja -C $(MESON_OUT_DIR)/build
+ 
+ $(MESON_GEN_FILES_TARGET): MESON_CPU_FAMILY := $(subst arm64,aarch64,$(TARGET_$(M_TARGET_PREFIX)ARCH))
+ 
+diff --git a/src/egl/drivers/dri2/platform_android.c b/src/egl/drivers/dri2/platform_android.c
+index f80484f..1067a91 100644
+--- a/src/egl/drivers/dri2/platform_android.c
++++ b/src/egl/drivers/dri2/platform_android.c
+@@ -1032,7 +1032,8 @@ droid_load_driver(_EGLDisplay *disp, bool swrast)
+        * are unavailable since 6c5ab.
+        */
+       if (strcmp(dri2_dpy->driver_name, "vgem") == 0 ||
+-          strcmp(dri2_dpy->driver_name, "virtio_gpu") == 0) {
++          strcmp(dri2_dpy->driver_name, "virtio_gpu") == 0 ||
++          strcmp(dri2_dpy->driver_name, "msm") == 0) {
+          free(dri2_dpy->driver_name);
+          dri2_dpy->driver_name = strdup("kms_swrast");
+       } else {
+@@ -1130,6 +1131,8 @@ droid_open_device(_EGLDisplay *disp, bool swrast)
+                  device->nodes[node_type]);
+          goto next;
+       }
++      if (swrast && drmIsMaster(dri2_dpy->fd_render_gpu))
++         drmDropMaster(dri2_dpy->fd_render_gpu);
+ 
+       /* If a vendor is explicitly provided, we use only that.
+        * Otherwise we fall-back the first device that is supported.
+diff --git a/src/freedreno/common/freedreno_common.h b/src/freedreno/common/freedreno_common.h
+index 36dea4e..cfa243c 100644
+--- a/src/freedreno/common/freedreno_common.h
++++ b/src/freedreno/common/freedreno_common.h
+@@ -12,6 +12,7 @@
+ #ifdef __cplusplus
+ 
+ #include <tuple>
++#include <type_traits>
+ 
+ #define __FD_GPU_GENS A6XX, A7XX, A8XX
+ 
+diff --git a/src/gallium/drivers/freedreno/a3xx/fd3_program.c b/src/gallium/drivers/freedreno/a3xx/fd3_program.c
+index 54b2111..06a6cbf 100644
+--- a/src/gallium/drivers/freedreno/a3xx/fd3_program.c
++++ b/src/gallium/drivers/freedreno/a3xx/fd3_program.c
+@@ -174,8 +174,11 @@ fd3_program_emit(struct fd_ringbuffer *ring, struct fd3_emit *emit, int nr,
+     * emitted if frag-prog is dirty vs if vert-prog is dirty..
+     */
+ 
++   enum a3xx_threadsize fsthreadsize =
++      (!emit->binning_pass && fsi->max_reg >= 24) ? TWO_QUADS : FOUR_QUADS;
++
+    OUT_PKT0(ring, REG_A3XX_HLSQ_CONTROL_0_REG, 6);
+-   OUT_RING(ring, A3XX_HLSQ_CONTROL_0_REG_FSTHREADSIZE(FOUR_QUADS) |
++   OUT_RING(ring, A3XX_HLSQ_CONTROL_0_REG_FSTHREADSIZE(fsthreadsize) |
+                      A3XX_HLSQ_CONTROL_0_REG_FSSUPERTHREADENABLE |
+                      A3XX_HLSQ_CONTROL_0_REG_CONSTMODE(constmode) |
+                      /* NOTE:  I guess SHADERRESTART and CONSTFULLUPDATE maybe
+@@ -290,7 +293,7 @@ fd3_program_emit(struct fd_ringbuffer *ring, struct fd3_emit *emit, int nr,
+                   A3XX_SP_FS_CTRL_REG0_HALFREGFOOTPRINT(fsi->max_half_reg + 1) |
+                   A3XX_SP_FS_CTRL_REG0_FULLREGFOOTPRINT(fsi->max_reg + 1) |
+                   A3XX_SP_FS_CTRL_REG0_INOUTREGOVERLAP |
+-                  A3XX_SP_FS_CTRL_REG0_THREADSIZE(FOUR_QUADS) |
++                  A3XX_SP_FS_CTRL_REG0_THREADSIZE(fsthreadsize) |
+                   A3XX_SP_FS_CTRL_REG0_SUPERTHREADMODE |
+                   COND(fp->need_pixlod, A3XX_SP_FS_CTRL_REG0_PIXLODENABLE) |
+                   A3XX_SP_FS_CTRL_REG0_LENGTH(fpbuffersz));

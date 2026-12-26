@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<manifest>
+  <project name="LineageOS/android_device_mainline_common" path="device/mainline/common" remote="github" revision="f1a2d4936a3680f76b4430c1701c563975e58990" upstream="refs/heads/lineage-24.0" />
+  <project name="LineageOS/android_external_drm_hwcomposer-upstream" path="external/drm_hwcomposer-upstream" remote="github" revision="75c1e12adac7c5f2f5949afca98651fa7b42b19f" upstream="refs/heads/lineage-24.0" />
+  <project name="LineageOS/android_external_minigbm-upstream" path="external/minigbm-upstream" remote="github" revision="b9132553f721ad5798d2ef6da958becf6f6f0d3a" upstream="refs/heads/lineage-24.0" />
+  <project name="LineageOS/android_external_linux-firmware-mainline" path="external/linux-firmware-mainline" remote="github" revision="dbcbcf3f199516846bb6a7f18771e4bef28f06ce" upstream="refs/heads/lineage-24.0" />
+  <project name="LineageOS/android_external_mesa" path="external/mesa" remote="github" revision="2c12989b531c01816fdcf20c0e48135649bf27aa" upstream="refs/heads/lineage-24.0" />
+  <project name="LineageOS/android_hardware_mainline_common" path="hardware/mainline/common" remote="github" revision="6756f564191965dc918b4ac127f4c5242778c70a" upstream="refs/heads/lineage-24.0" />
+  <project name="LineageOS/android_vendor_mainline" path="vendor/mainline" remote="github" revision="a3baa61e40ab74294ca0063b81155f259c855e6b" upstream="refs/heads/lineage-24.0" />
+  <project name="LineageOS/android_external_alsa-lib" path="external/alsa-lib" remote="github" revision="533b21f75eb2bd3fe46e9259dccf1628e318f859" upstream="refs/heads/lineage-24.0" />
+  <project name="LineageOS/android_external_alsa-ucm-conf" path="external/alsa-ucm-conf" remote="github" revision="b695e87520201d31a9207a1108648c3f83f71e11" upstream="refs/heads/lineage-24.0" />
+  <project name="LineageOS/android_external_libdisplay-info-upstream" path="external/libdisplay-info-upstream" remote="github" revision="dffa9dee319f956c94a2cb4a853f9d55ff84a560" upstream="refs/heads/lineage-24.0" />
+  <project name="LineageOS/android_prebuilts_mesa-build-dep" path="prebuilts/mesa-build-dep" remote="github" revision="d68b27515a9298010c945f44353d5aec6c53eedd" upstream="refs/heads/lineage-24.0" />
+</manifest>

@@ -1,0 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
+type rmtfs_mem_device, dev_type;
+type modem_block_device, dev_type;
+type persist_block_device, dev_type;

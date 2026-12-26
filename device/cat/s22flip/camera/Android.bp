@@ -1,0 +1,41 @@
+// SPDX-License-Identifier: Apache-2.0
+
+cc_binary {
+    name: "android.hardware.camera.provider-service.s22flip",
+    relative_install_path: "hw",
+    vendor: true,
+    vintf_fragments: ["s22flip-camera.xml"],
+    init_rc: ["s22flip-camera.rc"],
+    cflags: [
+        "-Wall",
+        "-Wextra",
+        "-Wno-unused-parameter",
+        "-DANDROID_UTILS_REF_BASE_DISABLE_IMPLICIT_CONSTRUCTION",
+        "-D_LIBCPP_DISABLE_DEPRECATION_WARNINGS",
+    ],
+    shared_libs: [
+        "android.hardware.camera.common-V1-ndk",
+        "android.hardware.camera.device-V1-ndk",
+        "android.hardware.camera.provider-V1-ndk",
+        "android.hardware.graphics.common-V7-ndk",
+        "libbase",
+        "libbinder_ndk",
+        "libcamera_metadata",
+        "libcutils",
+        "libfmq",
+        "libgralloctypes",
+        "libjpeg",
+        "liblog",
+        "libsync",
+        "libui",
+        "libutils",
+    ],
+    static_libs: [
+        "libaidlcommonsupport",
+    ],
+    srcs: [
+        "v4l2_camss.cpp",
+        "CameraHal.cpp",
+        "service.cpp",
+    ],
+}

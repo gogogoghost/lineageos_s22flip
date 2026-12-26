@@ -1,0 +1,3 @@
+# SPDX-License-Identifier: Apache-2.0
+# Mesa/freedreno reads /sys/devices/platform/.../display-controller/uevent
+allow surfaceflinger sysfs_gpu:file r_file_perms;

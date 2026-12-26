@@ -1,0 +1,20 @@
+diff --git a/radio/aidl/minradio/libminradio/Android.bp b/radio/aidl/minradio/libminradio/Android.bp
+index 169df5e..6bfb94f 100644
+--- a/radio/aidl/minradio/libminradio/Android.bp
++++ b/radio/aidl/minradio/libminradio/Android.bp
+@@ -46,15 +46,6 @@ cc_defaults {
+         "libbinder_ndk",
+         "libutils",
+     ],
+-    sanitize: {
+-        address: true,
+-        all_undefined: true,
+-        fuzzer: true,
+-        integer_overflow: true,
+-    },
+-    strip: {
+-        none: true,
+-    },
+ }
+ 
+ cc_library {

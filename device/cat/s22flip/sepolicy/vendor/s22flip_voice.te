@@ -1,0 +1,10 @@
+# SPDX-License-Identifier: Apache-2.0
+type s22flip_voice, domain;
+type s22flip_voice_exec, exec_type, vendor_file_type, file_type;
+
+# Invoked by hal_radio_default via execl() for voice call ALSA hostless routing.
+# Separate domain avoids violating neverallow on halserverdomain -> audio_device.
+domain_auto_trans(hal_radio_default, s22flip_voice_exec, s22flip_voice)
+
+allow s22flip_voice audio_device:dir r_dir_perms;
+allow s22flip_voice audio_device:chr_file rw_file_perms;

@@ -1,0 +1,87 @@
+# 构建和签名
+
+## 主机依赖
+
+已在 Debian 13 x86-64 上验证构建。除了 LineageOS 官方构建依赖外，还需要：
+
+```sh
+sudo apt install git-lfs curl openssl device-tree-compiler \
+    e2fsprogs f2fs-tools kmod libelf-dev libssl-dev \
+    ninja-build python3-packaging python3-mako python3-yaml
+```
+
+Mesa 构建依赖也可以单独解压到 `.local/mesa-host`（由 `patches/external-mesa.patch` 中的 `BOARD_MESA3D_HOST_TOOLS_DIR` 读取）。
+
+## 同步源码并应用补丁
+
+在本仓库根目录执行（Android 源码目录建议位于独立目录）：
+
+```sh
+source_repo=$(pwd -P)
+android_root="$HOME/android/s22flip"
+mkdir -p "$android_root"
+cd "$android_root"
+repo init -u https://github.com/LineageOS/android.git -b lineage-24.0 --git-lfs --no-clone-bundle --depth=1
+mkdir -p .repo/local_manifests
+cp "$source_repo/manifests/local-mainline.xml" .repo/local_manifests/s22flip.xml
+repo sync -c -j4 --fail-fast
+```
+
+如需完全复现本次构建的锁定提交，可改用本仓库自带的锁定清单 `manifests/lineage-24.0-s22flip.xml`。
+
+然后拉取 Linux `v7.3.11`（`5e357b17c0c27529e0b1b9f1cf9abac3050b4d6f`）、验证基线提交、应用全部补丁并同步 `device/cat/s22flip/`：
+
+```sh
+cd "$source_repo"
+./scripts/prepare.sh "$android_root"
+```
+
+更新板级文件后重跑 `./scripts/prepare.sh --sync-board-files "$android_root"` 即可同步改动。
+
+## 本地签名密钥（外部目录）
+
+**不要把私钥提交到仓库。** 在仓库外（如 `$HOME/keys/s22flip/`）创建发布密钥（RSA 2048：`releasekey`、`platform`、`shared`、`media`、`sdk_sandbox`、`cts_uicc_2021`、`networkstack`、`nfc`；RSA 4096：`bluetooth`、`avb_recovery_rsa4096.pem`；AVB 系统密钥：`avb_system_rsa2048.pem`），然后在 `$android_root/vendor/lineage-priv/keys/` 中放置符号链接、`keys.mk` 和 `board.mk`：
+
+```make
+# vendor/lineage-priv/keys/board.mk
+BOARD_AVB_VBMETA_SYSTEM_KEY_PATH := vendor/lineage-priv/keys/avb_system_rsa2048.pem
+BOARD_AVB_RECOVERY_KEY_PATH := vendor/lineage-priv/keys/avb_recovery_rsa4096.pem
+S22FLIP_LOCAL_DEBUG_CMDLINE := audit=0
+```
+
+如需临时调试，可在 `S22FLIP_LOCAL_DEBUG_CMDLINE` 中按需加入调试参数；正式 `user` 封板保持 `audit=0`。
+
+## 生成静默 `lk2nd` 并构建镜像
+
+```sh
+# 可选：对官方 lk2nd-v2-20.0.img 打静默启动补丁（仅屏蔽正常启动时的 lk2nd 文字/logo）
+./scripts/patch-lk2nd-silent.py /path/to/lk2nd-v2-20.0.img /path/to/lk2nd-v2-20.0-silent.img
+
+# 一键构建内核、71 个 .ko 模块、Android user 镜像，并拼接 512 KiB lk2nd 前缀
+./scripts/build.sh "$android_root" "$HOME/s22flip-release" user /path/to/lk2nd-v2-20.0-silent.img
+```
+
+构建产物保存在 `$HOME/s22flip-release/`，包含 `boot.img`、`boot-combined.img`、`recovery.img`、`vbmeta.img`、`vbmeta_system.img`、`super.img` 和 `SHA256SUMS`。
+
+> [!NOTE]
+> 内核与 `.ko` 模块必须在同一条 `LOCALVERSION=` 配置下同时编译，确保 `vermagic` 完全一致（例如 `7.3.11-s22flip`），否则 `s22flip-hw-init.sh` 加载 Wi-Fi / 音频 / 摄像头 / Venus / 附屏模块时会失败。
+
+## 平台补丁说明
+
+全部补丁位于 `patches/`，清单见 `patches/series.tsv`：
+
+| 补丁文件 | 作用 |
+| --- | --- |
+| `bootable-recovery.patch` | 补充 `<algorithm>` 与 `<vector>` 头文件 |
+| `device-mainline-common.patch` | 将 Dalvik heap `2048` 档位阈值由 `1536 MiB` 提到 `1920 MiB`，适配 ~1.8 GB RAM |
+| `external-XMP-Toolkit-SDK.patch` | 补充 `vendor_available: true` |
+| `external-google-highway.patch` | 补充 `vendor_available: true` |
+| `external-skia.patch` | 补充 `vendor_available: true` |
+| `external-mesa.patch` | 支持 `BOARD_MESA3D_HOST_TOOLS_DIR`、补充 `<type_traits>`、修正 `msm` 的 `kms_swrast` 回退与 `fd3` 着色器问题 |
+| `external-minigbm-upstream.patch` | 适配 `gbm_mesa` 缓冲分配与导入 |
+| `external-v4l2_codec2.patch` | 适配 Venus V4L2 编码器参数 |
+| `frameworks-base.patch` | 修复无通知灯实现时 `NotificationAttentionHelper` 空指针 |
+| `hardware-interfaces.patch` | 移除 `libminradio` 默认 ASan/UBSan/Fuzzer 插桩以节省内存与编译开销 |
+| `hardware-mainline-common.patch` | 音频 HAL 补 `<sched.h>`；修复 USB Gadget HAL `Android.bp` `sub_dir: "init"`、rc 在 `sys.usb.configfs=2` 下直接启动服务，以及 `GadgetFunction::NONE` 成功回调误返回 `-1` |
+| `system-vold.patch` | 补充 `<algorithm>` 头文件 |
+| `kernel-cat-s22flip.patch` | 基于 Linux `v7.3.11` 的全部板级改动（49 个修改文件 + 22 个新增文件） |

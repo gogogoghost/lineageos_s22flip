@@ -1,0 +1,37 @@
+# Cat S22 Flip 的 LineageOS
+
+这是 **Cat S22 Flip**（`s22flip`，QM215 / `msm8937`，约 1.8 GB RAM）的 **LineageOS 24.0 / ARM64** 移植，基于主线 **Linux 7.3.11** 内核、Android Go 精简策略和 `lk2nd` 二阶段引导，目标构建为 `user` / `release-keys`、**SELinux Enforcing**。
+
+## 实机状态
+
+| 功能 | 实机状态 |
+| --- | --- |
+| 启动与存储 | `aboot` → 静默 `lk2nd` → Linux 7.3.11 → Android 24.0；`system`/`vendor`/`product` 为 EROFS，`/data` 为加密 F2FS（`dm-default-key`），`cache` 为干净 `ext4` |
+| 主屏与背光 | 480×640 GC9503V DSI 面板，PMIC PWM 背光；开机保留原厂 CAT 启动图，关机无残留 Logo |
+| 外置附屏 | 128×128 SPI 副屏（`cat-s22flip-cover.ko` + `s22flip-coverd`）；`v57` 已升级低亮配色、原版风格布局、随主屏亮度缩放（24%–60%）与霍尔双向防抖，待真机复核 |
+| GPU 与图形 | Adreno 306（Mesa Freedreno / `fd3`）OpenGL ES 硬件加速，关闭 16-bit RGB_565 任务快照以避免花屏 |
+| 视频硬解/硬编 | Venus V4L2 硬件编解码（H.264 / VP8 / HEVC 解码，H.264 编码） |
+| 摄像头 | GC5035（后置 5MP）与 GC02M2（前置 2MP），经 CAMSS + 自定义 Camera HAL 预览与拍照 |
+| 音频与通话 | AW88194 功放、QDSP6 / `q6voice` 语音通路与自定义 AIDL Radio HAL（通话、短信、移动数据 `wwan0`） |
+| 无线与传感器 | WCN3620 Wi-Fi / 蓝牙、STK8BA50 加速度计与 STK3310 光距传感器（已关闭无用自动旋转持续轮询以省 CPU） |
+| 键盘与翻盖 | 实体九宫格矩阵键盘、`SW_LID` 翻盖霍尔开关 |
+| 安全与性能 | SELinux Enforcing、本地私钥签名（`release-keys`）、已精简内置冗余应用与启用 LZ4 ZRAM |
+| USB / ADB | `v57` 已修复 `vendor.usb.configfs` 与 `s22flip_usb_gadget` 冲突及 `GadgetFunction::NONE` 错误返回，待真机复核 |
+
+### 已知待办
+
+- Wi-Fi 联网检测地址（`NetworkStack`）与默认 NTP 服务器仍沿用 AOSP 默认值（`connectivitycheck.gstatic.com` / `time.android.com`）。
+- 外屏背光在硬件与原厂内核中均为纯开关（GPIO 12），当前通过配色与软件亮度缩放控制观感，纯黑底仍会有少量 LCD 漏光。
+
+## 安装
+
+使用 `fastboot` 刷入镜像（详见[安装指南](docs/install.md)）：
+
+- 完整或升级系统时，**保留 `/data` 与已格式化的 `ext4` `cache` 分区**（不要直接 `fastboot -w`）。
+- 原厂 `aboot` fastboot（`product: msm8937`）刷入 `boot` 时**必须使用带静默 `lk2nd` 前缀的 `boot-combined.img`**，切勿覆盖 `aboot`。
+
+关于 Magisk 与 Recovery 读写 `boot` 的注意事项，参见 [Magisk 使用说明](docs/magisk-boot.md)。
+
+## 从源码构建
+
+同步锁定清单、应用补丁、构建内核与模块、本地私钥签名及打包 `boot-combined.img` 详见[构建指南](docs/build.md)。引导链与启动画面交接见[两阶段启动链](docs/boot-chain.md)，上游基线与致谢见[源码和第三方组件](docs/sources.md)。

@@ -1,0 +1,7 @@
+# SPDX-License-Identifier: Apache-2.0
+# QMI over AF_QIPCRTR socket
+allow hal_radio_default self:qipcrtr_socket create_socket_perms_no_ioctl;
+
+# Capabilities declared in s22flip-radio.rc
+allow hal_radio_default self:capability { net_admin net_raw };
+wakelock_use(hal_radio_default)

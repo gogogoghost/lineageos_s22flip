@@ -1,0 +1,23 @@
+# Local Android checkout and scratch files
+/los/
+/out/
+/artifacts/
+/downloads/
+/.repo/
+/.local/
+
+# Signing material and generated images/modules
+/keys/
+__pycache__/
+*.pyc
+*.img
+*.bin
+*.apk
+*.ko
+*.pk8
+*.pem
+*.vbprivk
+*.keyblock
+*.sha256
+*.log
+!device/cat/s22flip/prebuilt-modules/.gitkeep

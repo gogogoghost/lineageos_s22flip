@@ -1,0 +1,29 @@
+# SPDX-License-Identifier: Apache-2.0
+type s22flip_tqftpserv, domain;
+type s22flip_tqftpserv_exec, exec_type, vendor_file_type, file_type;
+
+init_daemon_domain(s22flip_tqftpserv)
+
+# QRTR control channel to modem
+allow s22flip_tqftpserv self:qipcrtr_socket create_socket_perms_no_ioctl;
+
+# Read firmware search path and remoteproc firmware names
+allow s22flip_tqftpserv sysfs:dir r_dir_perms;
+allow s22flip_tqftpserv sysfs:file r_file_perms;
+allow s22flip_tqftpserv vendor_sysfs_fw_path:file r_file_perms;
+allow s22flip_tqftpserv vendor_sysfs_remoteproc:dir r_dir_perms;
+allow s22flip_tqftpserv vendor_sysfs_remoteproc:file r_file_perms;
+
+# Read-only firmware assets via /mnt/s22flip_fw, /mnt/modem_fw, /vendor/firmware
+allow s22flip_tqftpserv tmpfs:dir search;
+allow s22flip_tqftpserv vendor_s22flip_fw_file:dir r_dir_perms;
+allow s22flip_tqftpserv vendor_s22flip_fw_file:file r_file_perms;
+allow s22flip_tqftpserv vendor_s22flip_fw_file:lnk_file r_file_perms;
+allow s22flip_tqftpserv vfat:dir r_dir_perms;
+allow s22flip_tqftpserv vfat:file r_file_perms;
+allow s22flip_tqftpserv vendor_firmware_file:dir r_dir_perms;
+allow s22flip_tqftpserv vendor_firmware_file:file r_file_perms;
+
+# Read/write temporary modem storage (/data/vendor/tmp/tqftpserv)
+allow s22flip_tqftpserv vendor_tqftpserv_data_file:dir create_dir_perms;
+allow s22flip_tqftpserv vendor_tqftpserv_data_file:file create_file_perms;

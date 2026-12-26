@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<compatibility-matrix version="1.0" type="framework">
+    <kernel version="7.3.11">
+        <config><key>CONFIG_ANDROID_BINDER_IPC</key><value type="tristate">y</value></config>
+        <config><key>CONFIG_ANDROID_BINDERFS</key><value type="tristate">y</value></config>
+        <config><key>CONFIG_BLK_INLINE_ENCRYPTION_FALLBACK</key><value type="tristate">y</value></config>
+        <config><key>CONFIG_BPF_SYSCALL</key><value type="tristate">y</value></config>
+        <config><key>CONFIG_CGROUP_BPF</key><value type="tristate">y</value></config>
+        <config><key>CONFIG_DM_DEFAULT_KEY</key><value type="tristate">y</value></config>
+        <config><key>CONFIG_DM_VERITY</key><value type="tristate">y</value></config>
+        <config><key>CONFIG_EROFS_FS</key><value type="tristate">y</value></config>
+        <config><key>CONFIG_EROFS_FS_SECURITY</key><value type="tristate">y</value></config>
+        <config><key>CONFIG_EROFS_FS_ZIP</key><value type="tristate">y</value></config>
+        <config><key>CONFIG_EXTCON_QCOM_SPMI_MISC</key><value type="tristate">y</value></config>
+        <config><key>CONFIG_F2FS_FS</key><value type="tristate">y</value></config>
+        <config><key>CONFIG_F2FS_FS_SECURITY</key><value type="tristate">y</value></config>
+        <config><key>CONFIG_FS_ENCRYPTION</key><value type="tristate">y</value></config>
+        <config><key>CONFIG_IKCONFIG_PROC</key><value type="tristate">y</value></config>
+        <config><key>CONFIG_MEMCG</key><value type="tristate">y</value></config>
+        <config><key>CONFIG_PSI</key><value type="tristate">y</value></config>
+        <config><key>CONFIG_SECURITY_SELINUX</key><value type="tristate">y</value></config>
+        <config><key>CONFIG_USB_CONFIGFS_F_FS</key><value type="tristate">y</value></config>
+        <config><key>CONFIG_ZRAM</key><value type="tristate">y</value></config>
+        <config><key>CONFIG_ZRAM_BACKEND_LZ4</key><value type="tristate">y</value></config>
+    </kernel>
+</compatibility-matrix>

@@ -1,0 +1,27 @@
+# SPDX-License-Identifier: Apache-2.0
+type s22flip_coverd, domain;
+type s22flip_coverd_exec, exec_type, vendor_file_type, file_type;
+
+init_daemon_domain(s22flip_coverd)
+
+# Outer 128x128 SPI framebuffer (/dev/graphics/fb1) and blank control
+allow s22flip_coverd graphics_device:dir search;
+allow s22flip_coverd graphics_device:chr_file rw_file_perms;
+allow s22flip_coverd vendor_sysfs_fb:dir search;
+allow s22flip_coverd vendor_sysfs_fb:file rw_file_perms;
+
+# Outer cover backlight LED
+allow s22flip_coverd sysfs_leds:dir search;
+allow s22flip_coverd sysfs_leds:file rw_file_perms;
+
+# Lid Hall sensor input event (/dev/input/event*)
+allow s22flip_coverd input_device:dir r_dir_perms;
+allow s22flip_coverd input_device:chr_file r_file_perms;
+allow s22flip_coverd sysfs:dir r_dir_perms;
+allow s22flip_coverd sysfs:file r_file_perms;
+
+# Battery capacity & charger online status
+r_dir_file(s22flip_coverd, sysfs_batteryinfo)
+
+# Main screen backlight brightness (for adaptive cover display dimming)
+r_dir_file(s22flip_coverd, vendor_sysfs_backlight)

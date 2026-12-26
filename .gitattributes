@@ -1,0 +1,2 @@
+# Carried patches preserve upstream changes byte for byte.
+*.patch -whitespace

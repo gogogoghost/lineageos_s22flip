@@ -1,0 +1,58 @@
+diff --git a/gbm_mesa_driver/gbm_mesa_internals.cpp b/gbm_mesa_driver/gbm_mesa_internals.cpp
+index 6be2a03..90f6c0f 100644
+--- a/gbm_mesa_driver/gbm_mesa_internals.cpp
++++ b/gbm_mesa_driver/gbm_mesa_internals.cpp
+@@ -494,7 +494,12 @@ void *gbm_mesa_bo_map(struct bo *bo, struct vma *vma, uint32_t map_flags)
+ 	vma->length = bo->meta.total_size;
+ 
+ 	auto priv = (GbmMesaBoPriv *)bo->priv;
+-	assert(priv->gbm_bo != nullptr);
++	if (!priv || !priv->gbm_bo) {
++		drv_loge("%s cannot map buffer: gbm_bo=%p", __func__,
++			 priv ? priv->gbm_bo : nullptr);
++		vma->priv = nullptr;
++		return MAP_FAILED;
++	}
+ 
+ 	void *buf = MAP_FAILED;
+ 
+@@ -517,8 +522,12 @@ int gbm_mesa_bo_unmap(struct bo *bo, struct vma *vma)
+ 	auto wr = drv->wrapper;
+ 
+ 	auto priv = (GbmMesaBoPriv *)bo->priv;
+-	assert(priv->gbm_bo != nullptr);
+-	assert(vma->priv != nullptr);
++	if (!priv || !priv->gbm_bo || !vma->priv) {
++		drv_loge("%s skipping unmap: gbm_bo=%p vma_priv=%p", __func__,
++			 priv ? priv->gbm_bo : nullptr, vma->priv);
++		vma->priv = nullptr;
++		return 0;
++	}
+ 	wr->unmap(priv->gbm_bo, vma->priv);
+ 	vma->priv = nullptr;
+ 	return 0;
+diff --git a/gbm_mesa_driver/gbm_mesa_wrapper.c b/gbm_mesa_driver/gbm_mesa_wrapper.c
+index 858a237..19e5f94 100644
+--- a/gbm_mesa_driver/gbm_mesa_wrapper.c
++++ b/gbm_mesa_driver/gbm_mesa_wrapper.c
+@@ -154,7 +154,7 @@ static int gbm_mesa_alloc(struct alloc_args *args)
+ 
+ 		addr = gbm_priv_ops.gbm_bo_map(bo, 0, 0, args->width, args->height, flags,
+ 				  &args->out_map_stride, &map_data);
+-		if (addr == MAP_FAILED) {
++		if (!addr || addr == MAP_FAILED) {
+ 			ALOGE("Failed to map the buffer at %s:%d", __FILE__, __LINE__);
+ 		} else {
+ 			gbm_priv_ops.gbm_bo_unmap(bo, map_data);
+@@ -198,8 +198,10 @@ static void gbm_map(struct gbm_bo *bo, int w, int h, void **addr, void **map_dat
+ 
+ 	uint32_t stride = 0;
+ 	*addr = gbm_priv_ops.gbm_bo_map(bo, 0, 0, w, h, flags, &stride, map_data);
+-	if (addr == MAP_FAILED) {
++	if (!*addr || *addr == MAP_FAILED) {
+ 		ALOGE("Failed to map the buffer at %s:%d", __FILE__, __LINE__);
++		*addr = MAP_FAILED;
++		*map_data = NULL;
+ 	}
+ }
+ 

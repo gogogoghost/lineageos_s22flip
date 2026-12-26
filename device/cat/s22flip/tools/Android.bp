@@ -1,0 +1,36 @@
+// SPDX-License-Identifier: Apache-2.0
+
+cc_binary {
+    name: "s22flip-qmi",
+    vendor: true,
+    srcs: ["s22flip-qmi.c"],
+    cflags: ["-Wall", "-Wextra", "-O2"],
+}
+
+cc_binary {
+    name: "s22flip-voice",
+    vendor: true,
+    srcs: ["s22flip-voice.c"],
+    cflags: ["-Wall", "-Wextra", "-O2"],
+}
+
+cc_binary {
+    name: "s22flip-coverd",
+    vendor: true,
+    srcs: ["s22flip-coverd.c"],
+    cflags: ["-Wall", "-Wextra", "-O2"],
+}
+
+cc_binary {
+    name: "s22flip-camtest",
+    vendor: true,
+    srcs: ["s22flip-camtest.c"],
+    cflags: ["-Wall", "-Wextra", "-O2"],
+}
+
+cc_binary {
+    name: "s22flip-venustest",
+    vendor: true,
+    srcs: ["s22flip-venustest.c"],
+    cflags: ["-Wall", "-Wextra", "-O2"],
+}

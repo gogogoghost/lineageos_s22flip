@@ -1,0 +1,13 @@
+bootable/recovery	c0d862b4094df9890755dee23f05617d5bd37132	patches/bootable-recovery.patch
+device/mainline/common	f1a2d4936a3680f76b4430c1701c563975e58990	patches/device-mainline-common.patch
+external/XMP-Toolkit-SDK	45acb237cd13c19708f963247c732250cd43a4a5	patches/external-XMP-Toolkit-SDK.patch
+external/google-highway	94b90ab8cb9df9b3719a64751ea2fcb62caa3391	patches/external-google-highway.patch
+external/mesa	2c12989b531c01816fdcf20c0e48135649bf27aa	patches/external-mesa.patch
+external/minigbm-upstream	b9132553f721ad5798d2ef6da958becf6f6f0d3a	patches/external-minigbm-upstream.patch
+external/skia	508606366e71a3daa933a4e08bc49b84e387ec18	patches/external-skia.patch
+external/v4l2_codec2	6685af1c65467d0b550d7b904418f65059bc3cbb	patches/external-v4l2_codec2.patch
+frameworks/base	a13cf5bff16adc794aabde96c1855f2851fcbd4f	patches/frameworks-base.patch
+hardware/interfaces	a0221f11248a924532444fc7de85d41998b9fe1e	patches/hardware-interfaces.patch
+hardware/mainline/common	6756f564191965dc918b4ac127f4c5242778c70a	patches/hardware-mainline-common.patch
+system/vold	98ced3cebfbd68ac216f0ed2a13e450fe237363c	patches/system-vold.patch
+kernel/cat/s22flip	5e357b17c0c27529e0b1b9f1cf9abac3050b4d6f	patches/kernel-cat-s22flip.patch

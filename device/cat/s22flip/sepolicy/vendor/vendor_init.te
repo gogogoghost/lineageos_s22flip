@@ -1,0 +1,9 @@
+# SPDX-License-Identifier: Apache-2.0
+# wait /dev/dri/card0 in init.s22flip.rc
+allow vendor_init gpu_device:chr_file getattr;
+
+# mkdir & restorecon /mnt/modem_fw and /mnt/s22flip_fw/* in init.s22flip.rc
+allow vendor_init tmpfs:dir { add_name create relabelfrom write };
+allow vendor_init vendor_s22flip_fw_file:dir { create_dir_perms relabelto };
+
+set_prop(vendor_init, vendor_s22flip_prop)

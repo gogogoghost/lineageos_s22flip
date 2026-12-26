@@ -1,0 +1,66 @@
+diff --git a/interfaces/audio/mainline/main.cpp b/interfaces/audio/mainline/main.cpp
+index cddbd18..e1bec1c 100644
+--- a/interfaces/audio/mainline/main.cpp
++++ b/interfaces/audio/mainline/main.cpp
+@@ -7,6 +7,7 @@
+ 
+ #include <cstdlib>
+ #include <ctime>
++#include <sched.h>
+ #include <string>
+ #include <vector>
+ 
+diff --git a/interfaces/usb/gadget/mainline/Android.bp b/interfaces/usb/gadget/mainline/Android.bp
+index 286b0b0..09707ae 100644
+--- a/interfaces/usb/gadget/mainline/Android.bp
++++ b/interfaces/usb/gadget/mainline/Android.bp
+@@ -55,6 +55,7 @@ cc_binary {
+ prebuilt_etc {
+     name: "android.hardware.usb.gadget-service.mainline.rc",
+     src: "android.hardware.usb.gadget-service.mainline.rc",
++    sub_dir: "init",
+     installable: false,
+ }
+ 
+diff --git a/interfaces/usb/gadget/mainline/UsbGadget.cpp b/interfaces/usb/gadget/mainline/UsbGadget.cpp
+index ce3c0ff..d4a5f26 100644
+--- a/interfaces/usb/gadget/mainline/UsbGadget.cpp
++++ b/interfaces/usb/gadget/mainline/UsbGadget.cpp
+@@ -30,7 +30,8 @@ using ::android::base::GetBoolProperty;
+ using ::android::base::GetProperty;
+ using ::android::hardware::google::pixel::usb::kUvcEnabled;
+ 
+-UsbGadget::UsbGadget() {
++UsbGadget::UsbGadget()
++    : mCurrentUsbFunctions(0), mCurrentUsbFunctionsApplied(false), mUsbSpeed(UsbSpeed::UNKNOWN) {
+     if (kGadgetName.empty()) {
+         ALOGE("USB controller name not set");
+         abort();
+@@ -286,10 +287,12 @@ ScopedAStatus UsbGadget::setCurrentUsbFunctions(int64_t functions,
+         if (callback == NULL)
+             return ScopedAStatus::fromServiceSpecificErrorWithMessage(-1, "callback == NULL");
+         ScopedAStatus ret = callback->setCurrentUsbFunctionsCb(functions, status, in_transactionId);
+-        if (!ret.isOk())
++        if (!ret.isOk()) {
+             ALOGE("Error while calling setCurrentUsbFunctionsCb %s", ret.getDescription().c_str());
+-        return ScopedAStatus::fromServiceSpecificErrorWithMessage(
+-                -1, "Error while calling setCurrentUsbFunctionsCb");
++            return ScopedAStatus::fromServiceSpecificErrorWithMessage(
++                    -1, "Error while calling setCurrentUsbFunctionsCb");
++        }
++        return ScopedAStatus::ok();
+     }
+ 
+     status = validateAndSetVidPid(functions);
+diff --git a/interfaces/usb/gadget/mainline/android.hardware.usb.gadget-service.mainline.rc b/interfaces/usb/gadget/mainline/android.hardware.usb.gadget-service.mainline.rc
+index ac9c1f6..051dbe3 100644
+--- a/interfaces/usb/gadget/mainline/android.hardware.usb.gadget-service.mainline.rc
++++ b/interfaces/usb/gadget/mainline/android.hardware.usb.gadget-service.mainline.rc
+@@ -6,6 +6,7 @@ service vendor.usb-gadget-hal /apex/com.android.hardware.usb.gadget/bin/hw/andro
+ 
+ on property:sys.usb.configfs=2
+     enable vendor.usb-gadget-hal
++    start vendor.usb-gadget-hal
+ 
+ on property:sys.usb.configfs=2 && property:apex.com.android.hardware.usb.gadget.ready=true
+     start vendor.usb-gadget-hal

@@ -1,0 +1,13 @@
+diff --git a/libraries/libinit/libinit_dalvik_heap.cpp b/libraries/libinit/libinit_dalvik_heap.cpp
+index 32d8377..0662848 100644
+--- a/libraries/libinit/libinit_dalvik_heap.cpp
++++ b/libraries/libinit/libinit_dalvik_heap.cpp
+@@ -85,7 +85,7 @@ void set_dalvik_heap() {
+         dhi = &dalvik_heap_info_6144;
+     } else if (sys.totalram > GB(3)) {
+         dhi = &dalvik_heap_info_4096;
+-    } else if (sys.totalram > MB(1536)) {
++    } else if (sys.totalram > MB(1920)) {
+         dhi = &dalvik_heap_info_2048;
+     } else if (sys.totalram > MB(1280)) {
+         dhi = &dalvik_heap_info_1024;
