@@ -8,7 +8,7 @@
 | --- | --- |
 | 启动与存储 | `aboot` → 静默 `lk2nd` → Linux 7.3.11 → Android 24.0；`system`/`vendor`/`product` 为 EROFS，`/data` 为加密 F2FS（`dm-default-key`），`cache` 为干净 `ext4` |
 | 主屏与背光 | 480×640 GC9503V DSI 面板，PMIC PWM 背光；开机保留原厂 CAT 启动图，关机无残留 Logo |
-| 外置附屏 | 128×128 SPI 副屏（`cat-s22flip-cover.ko` + `s22flip-coverd`）；`v60`/`v61` 已改用 GPIO 12 `pwm-gpio` + `pwm-leds`（2 kHz、`20..110` 随主屏亮度缩放）、亮屏期间临时 wakelock（避免早睡期 `LED_CORE_SUSPENDRESUME` 立即熄屏，固定 `6s` 超时），待用户拔线实测观感 |
+| 外置附屏 | 128×128 SPI 副屏（`cat-s22flip-cover.ko` + `s22flip-coverd`）；`pwm-gpio` + `pwm-leds`（2 kHz、`20..110` 随主屏亮度缩放）；`wakelock` 组 + 10s 安全超时续期 + `CLOCK_BOOTTIME` 稳定亮屏 `6s`、无闪烁/无开盖瞬亮；支持合盖时插拔充电器自动亮屏 `6s` |
 | GPU 与图形 | Adreno 306（Mesa Freedreno / `fd3`）OpenGL ES 硬件加速，关闭 16-bit RGB_565 任务快照以避免花屏 |
 | 视频硬解/硬编 | Venus V4L2 硬件编解码（H.264 / VP8 / HEVC 解码，H.264 编码） |
 | 摄像头 | GC5035（后置 5MP）与 GC02M2（前置 2MP），经 CAMSS + 自定义 Camera HAL 预览与拍照 |

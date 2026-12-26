@@ -29,3 +29,6 @@ r_dir_file(s22flip_coverd, vendor_sysfs_backlight)
 # Hold a short wakelock while the cover display is lit so LED_CORE_SUSPENDRESUME
 # does not immediately turn the PWM backlight off during early suspend.
 wakelock_use(s22flip_coverd)
+
+# Listen for power_supply uevents to wake cover display on charger plug/unplug.
+allow s22flip_coverd self:netlink_kobject_uevent_socket create_socket_perms_no_ioctl;

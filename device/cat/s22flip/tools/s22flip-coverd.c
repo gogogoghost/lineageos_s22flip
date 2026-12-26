@@ -3,12 +3,16 @@
 // - Stock-inspired minimal layout: weekday + battery %/icon, centered HH:MM, MM-DD.
 // - Scales RGB565 luminance from the main screen backlight (remembering last non-zero
 //   brightness so closing the lid does not collapse it to minimum).
-// - Uses CLOCK_MONOTONIC, EVIOCGSW, edge detection, 80ms debounce, and clears fb1
+// - Uses CLOCK_BOOTTIME, EVIOCGSW, edge detection, 80ms debounce, wakelock held
+//   immediately on close edge (with kernel safety timeout), and clears fb1
 //   when blanked to prevent spurious wake flashes while closed.
+
+#define LOG_TAG "s22flip-coverd"
 
 #include <errno.h>
 #include <fcntl.h>
 #include <linux/input.h>
+#include <linux/netlink.h>
 #include <poll.h>
 #include <signal.h>
 #include <stdint.h>
@@ -16,9 +20,16 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/ioctl.h>
+#include <sys/socket.h>
 #include <sys/stat.h>
 #include <time.h>
 #include <unistd.h>
+#ifdef __ANDROID__
+#include <log/log.h>
+#else
+#define ALOGI(fmt, ...) fprintf(stderr, "I " LOG_TAG ": " fmt "\n", ##__VA_ARGS__)
+#define ALOGW(fmt, ...) fprintf(stderr, "W " LOG_TAG ": " fmt "\n", ##__VA_ARGS__)
+#endif
 
 #define W 128
 #define H 128
@@ -28,7 +39,9 @@
 #define EXT_BL_MAX "/sys/class/leds/white:ext_backlight/max_brightness"
 #define WAKE_LOCK "/sys/power/wake_lock"
 #define WAKE_UNLOCK "/sys/power/wake_unlock"
-#define WAKE_LOCK_NAME "s22flip_coverd\n"
+/* 10s kernel safety timeout so the wakelock can never leak indefinitely. */
+#define WAKE_LOCK_NAME "s22flip_coverd 10000000000\n"
+#define WAKE_UNLOCK_NAME "s22flip_coverd\n"
 #define MAIN_BL "/sys/class/backlight/backlight/brightness"
 #define MAIN_BL_MAX "/sys/class/backlight/backlight/max_brightness"
 #define BAT_CAP "/sys/class/power_supply/pm8916-bms-vm/capacity"
@@ -147,17 +160,21 @@ static int read_int(const char *path, int def) {
     return v;
 }
 
-static void write_str(const char *path, const char *val) {
+static int write_str(const char *path, const char *val) {
     int fd = open(path, O_WRONLY);
-    if (fd >= 0) {
-        (void)write(fd, val, strlen(val));
-        close(fd);
+    if (fd < 0) {
+        return -errno;
     }
+    size_t len = strlen(val);
+    ssize_t wr = write(fd, val, len);
+    int err = (wr == (ssize_t)len) ? 0 : -(errno ? errno : EIO);
+    close(fd);
+    return err;
 }
 
-static int64_t monotonic_ms(void) {
+static int64_t boottime_ms(void) {
     struct timespec ts;
-    if (clock_gettime(CLOCK_MONOTONIC, &ts) != 0) return 0;
+    if (clock_gettime(CLOCK_BOOTTIME, &ts) != 0) return 0;
     return (int64_t)ts.tv_sec * 1000LL + ts.tv_nsec / 1000000LL;
 }
 
@@ -176,13 +193,22 @@ static int sample_cover_pwm(int current_pwm) {
 }
 
 static void hold_wakelock(int on) {
-    write_str(on ? WAKE_LOCK : WAKE_UNLOCK, WAKE_LOCK_NAME);
+    int err = on ? write_str(WAKE_LOCK, WAKE_LOCK_NAME)
+                 : write_str(WAKE_UNLOCK, WAKE_UNLOCK_NAME);
+    if (err != 0) {
+        ALOGW("wake_%s failed: %s (%d)", on ? "lock" : "unlock",
+              strerror(-err), -err);
+    } else {
+        ALOGI("wake_%s ok", on ? "lock" : "unlock");
+    }
 }
 
 static void set_ext_bl(int pwm_val) {
     char buf[16];
+    int err;
     if (pwm_val <= 0) {
-        write_str(EXT_BL, "0\n");
+        err = write_str(EXT_BL, "0\n");
+        if (err != 0) ALOGW("set_ext_bl(0) failed: %s (%d)", strerror(-err), -err);
         return;
     }
     int ext_max = read_int(EXT_BL_MAX, 1);
@@ -190,7 +216,13 @@ static void set_ext_bl(int pwm_val) {
     if (out < 1) out = 1;
     if (out > ext_max) out = ext_max;
     snprintf(buf, sizeof(buf), "%d\n", out);
-    write_str(EXT_BL, buf);
+    err = write_str(EXT_BL, buf);
+    if (err != 0) {
+        ALOGW("set_ext_bl(%d/%d) failed: %s (%d)", out, ext_max,
+              strerror(-err), -err);
+    } else {
+        ALOGI("set_ext_bl(%d/%d) ok", out, ext_max);
+    }
 }
 
 static void clear_fb(int fb_fd) {
@@ -310,6 +342,78 @@ static void drain_lid_events(int lid_fd) {
     }
 }
 
+static int open_uevent_fd(void) {
+    int fd = socket(PF_NETLINK, SOCK_DGRAM | SOCK_CLOEXEC | SOCK_NONBLOCK,
+                    NETLINK_KOBJECT_UEVENT);
+    if (fd < 0) {
+        ALOGW("open netlink uevent failed: %s (%d)", strerror(errno), errno);
+        return -1;
+    }
+    struct sockaddr_nl addr;
+    memset(&addr, 0, sizeof(addr));
+    addr.nl_family = AF_NETLINK;
+    addr.nl_pid = getpid();
+    addr.nl_groups = 1;
+    if (bind(fd, (struct sockaddr *)&addr, sizeof(addr)) < 0) {
+        ALOGW("bind netlink uevent failed: %s (%d)", strerror(errno), errno);
+        close(fd);
+        return -1;
+    }
+    return fd;
+}
+
+static int read_power_supply_uevent(int uevent_fd) {
+    /* bit 0: any power_supply uevent, bit 1: specifically pm8916-lbc-chgr */
+    int flags = 0;
+    char buf[2048];
+    for (;;) {
+        ssize_t n = recv(uevent_fd, buf, sizeof(buf) - 1, 0);
+        if (n <= 0) break;
+        buf[n] = '\0';
+        int is_psu = 0, is_chgr = 0;
+        for (ssize_t i = 0; i < n; ) {
+            const char *tok = buf + i;
+            if (strcmp(tok, "SUBSYSTEM=power_supply") == 0) is_psu = 1;
+            else if (strcmp(tok, "POWER_SUPPLY_NAME=pm8916-lbc-chgr") == 0) is_chgr = 1;
+            i += strlen(tok) + 1;
+        }
+        if (is_psu) flags |= 1;
+        if (is_psu && is_chgr) flags |= 2;
+    }
+    return flags;
+}
+
+static void show_cover(int fb_fd, int *cover_pwm, int *wl_held, int *bl_on,
+                       int64_t *bl_off_ms, int *last_min, const char *reason) {
+    /* Always refresh kernel wakelock timeout on every show/extend event. */
+    hold_wakelock(1);
+    *wl_held = 1;
+    *cover_pwm = sample_cover_pwm(*cover_pwm);
+    time_t now = time(NULL);
+    struct tm tm;
+    localtime_r(&now, &tm);
+    *last_min = tm.tm_min;
+    render_frame(fb_fd);
+    set_ext_bl(*cover_pwm);
+    *bl_on = 1;
+    *bl_off_ms = boottime_ms() + BL_TIMEOUT_SEC * 1000LL;
+    ALOGI("cover ON (%s) pwm=%d timeout=%ds", reason, *cover_pwm, BL_TIMEOUT_SEC);
+}
+
+static void hide_cover(int fb_fd, int *wl_held, int *bl_on, int64_t *bl_off_ms,
+                       const char *reason) {
+    set_ext_bl(0);
+    clear_fb(fb_fd);
+    usleep(20 * 1000);
+    if (*wl_held) {
+        hold_wakelock(0);
+        *wl_held = 0;
+    }
+    *bl_on = 0;
+    *bl_off_ms = 0;
+    ALOGI("cover OFF (%s)", reason);
+}
+
 int main(int argc, char **argv) {
     signal(SIGTERM, on_sig);
     signal(SIGINT, on_sig);
@@ -331,31 +435,49 @@ int main(int argc, char **argv) {
         return 0;
     }
 
-    /* Ensure cover backlight is off, wakelock released, and fb1 is black on startup */
+    /* Ensure cover backlight is off and fb1 is black on startup */
     set_ext_bl(0);
-    hold_wakelock(0);
     clear_fb(fb_fd);
 
     int lid_fd = find_lid_fd();
+    int uevent_fd = open_uevent_fd();
     int lid_closed = read_lid_state(lid_fd);
+    int last_chg = read_int(CHG_ON, 0) ? 1 : 0;
     int bl_on = 0;
+    int wl_held = 0;
     int64_t bl_off_ms = 0;
     int last_min = -1;
+    ALOGI("started lid_fd=%d uevent_fd=%d lid_closed=%d chg=%d ext_max=%d cover_pwm=%d",
+          lid_fd, uevent_fd, lid_closed, last_chg, read_int(EXT_BL_MAX, -1), cover_pwm);
 
     while (!g_stop) {
         int timeout_ms = 15000;
         if (bl_on && bl_off_ms > 0) {
-            int64_t rem = bl_off_ms - monotonic_ms();
+            int64_t rem = bl_off_ms - boottime_ms();
             if (rem <= 0) rem = 1;
             if (rem < timeout_ms) timeout_ms = (int)rem;
         } else if (lid_closed) {
             timeout_ms = 30000;
         }
 
-        if (lid_fd >= 0) {
-            struct pollfd pfd = { .fd = lid_fd, .events = POLLIN };
-            int pr = poll(&pfd, 1, timeout_ms);
-            if (pr > 0 && (pfd.revents & POLLIN)) {
+        if (lid_fd >= 0 || uevent_fd >= 0) {
+            struct pollfd pfds[2];
+            nfds_t nfds = 0;
+            int lid_idx = -1, uev_idx = -1;
+            if (lid_fd >= 0) {
+                lid_idx = (int)nfds;
+                pfds[nfds].fd = lid_fd;
+                pfds[nfds].events = POLLIN;
+                nfds++;
+            }
+            if (uevent_fd >= 0) {
+                uev_idx = (int)nfds;
+                pfds[nfds].fd = uevent_fd;
+                pfds[nfds].events = POLLIN;
+                nfds++;
+            }
+            int pr = poll(pfds, nfds, timeout_ms);
+            if (pr > 0 && lid_idx >= 0 && (pfds[lid_idx].revents & POLLIN)) {
                 int saw_lid = 0;
                 int new_val = lid_closed;
                 struct input_event ev;
@@ -366,22 +488,27 @@ int main(int argc, char **argv) {
                     }
                 }
                 if (saw_lid && new_val != lid_closed) {
+                    ALOGI("lid edge %d -> %d", lid_closed, new_val);
                     if (new_val) {
+                        /* Grab wakelock BEFORE debounce so suspend cannot race us */
+                        if (!wl_held) {
+                            hold_wakelock(1);
+                            wl_held = 1;
+                        }
                         /* Debounce Hall sensor 0 -> 1 close edge */
                         usleep(LID_DEBOUNCE_MS * 1000);
                         drain_lid_events(lid_fd);
                         if (read_lid_state(lid_fd)) {
                             lid_closed = 1;
-                            cover_pwm = sample_cover_pwm(cover_pwm);
-                            time_t now = time(NULL);
-                            struct tm tm;
-                            localtime_r(&now, &tm);
-                            last_min = tm.tm_min;
-                            hold_wakelock(1);
-                            render_frame(fb_fd);
-                            set_ext_bl(cover_pwm);
-                            bl_on = 1;
-                            bl_off_ms = monotonic_ms() + BL_TIMEOUT_SEC * 1000LL;
+                            last_chg = read_int(CHG_ON, 0) ? 1 : 0;
+                            show_cover(fb_fd, &cover_pwm, &wl_held, &bl_on,
+                                       &bl_off_ms, &last_min, "lid close");
+                        } else {
+                            ALOGI("lid close rejected by debounce");
+                            if (wl_held && !bl_on) {
+                                hold_wakelock(0);
+                                wl_held = 0;
+                            }
                         }
                     } else {
                         /* Debounce Hall sensor 1 -> 0 bounce while closed */
@@ -389,35 +516,64 @@ int main(int argc, char **argv) {
                         drain_lid_events(lid_fd);
                         if (!read_lid_state(lid_fd)) {
                             lid_closed = 0;
-                            set_ext_bl(0);
-                            clear_fb(fb_fd);
-                            hold_wakelock(0);
-                            bl_on = 0;
-                            bl_off_ms = 0;
+                            hide_cover(fb_fd, &wl_held, &bl_on, &bl_off_ms,
+                                       "lid open");
+                        } else {
+                            ALOGI("lid open rejected by debounce");
                         }
+                    }
+                }
+            }
+            if (pr > 0 && uev_idx >= 0 && (pfds[uev_idx].revents & POLLIN)) {
+                int psu_flags = read_power_supply_uevent(uevent_fd);
+                if (psu_flags) {
+                    int new_chg = read_int(CHG_ON, 0) ? 1 : 0;
+                    if (new_chg == last_chg && (psu_flags & 2)) {
+                        /* Re-sample briefly in case online sysfs lagged behind uevent */
+                        usleep(50 * 1000);
+                        new_chg = read_int(CHG_ON, 0) ? 1 : 0;
+                    }
+                    if (new_chg != last_chg) {
+                        last_chg = new_chg;
+                        if (lid_closed) {
+                            show_cover(fb_fd, &cover_pwm, &wl_held, &bl_on,
+                                       &bl_off_ms, &last_min,
+                                       new_chg ? "charger plug" : "charger unplug");
+                        } else {
+                            ALOGI("charger %s (lid open)",
+                                  new_chg ? "plug" : "unplug");
+                        }
+                    } else if (psu_flags & 2) {
+                        ALOGI("chgr uevent with chg=%d unchanged", new_chg);
                     }
                 }
             }
         } else {
             sleep(5);
+        }
+
+        if (lid_fd < 0) {
             lid_fd = find_lid_fd();
-            if (lid_fd >= 0) lid_closed = read_lid_state(lid_fd);
+            if (lid_fd >= 0) {
+                lid_closed = read_lid_state(lid_fd);
+                ALOGI("reopened lid_fd=%d lid_closed=%d", lid_fd, lid_closed);
+            }
         }
 
         if (!lid_closed) {
-            /* Track active main screen brightness while phone is open */
+            /* Track active main screen brightness and charger state while open */
             cover_pwm = sample_cover_pwm(cover_pwm);
+            last_chg = read_int(CHG_ON, 0) ? 1 : 0;
             continue;
         }
 
         if (bl_on) {
-            int64_t mono = monotonic_ms();
-            if (bl_off_ms > 0 && mono >= bl_off_ms) {
-                set_ext_bl(0);
-                clear_fb(fb_fd);
-                hold_wakelock(0);
-                bl_on = 0;
-                bl_off_ms = 0;
+            int64_t now_bt = boottime_ms();
+            if (bl_off_ms > 0 && now_bt >= bl_off_ms) {
+                char reason[48];
+                snprintf(reason, sizeof(reason), "timeout, late=%lldms",
+                         (long long)(now_bt - bl_off_ms));
+                hide_cover(fb_fd, &wl_held, &bl_on, &bl_off_ms, reason);
             } else {
                 time_t now = time(NULL);
                 struct tm tm;
@@ -432,7 +588,8 @@ int main(int argc, char **argv) {
 
     set_ext_bl(0);
     clear_fb(fb_fd);
-    hold_wakelock(0);
+    if (wl_held) hold_wakelock(0);
+    if (uevent_fd >= 0) close(uevent_fd);
     if (lid_fd >= 0) close(lid_fd);
     close(fb_fd);
     return 0;

@@ -70,5 +70,5 @@ service s22flip_tqftpserv /vendor/bin/tqftpserv
 service s22flip_coverd /vendor/bin/s22flip-coverd
     class late_start
     user root
-    group root graphics input
+    group root graphics input wakelock
     disabled
