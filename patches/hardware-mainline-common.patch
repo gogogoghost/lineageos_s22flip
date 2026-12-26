@@ -10,18 +10,6 @@ index cddbd18..e1bec1c 100644
  #include <string>
  #include <vector>
  
-diff --git a/interfaces/usb/gadget/mainline/Android.bp b/interfaces/usb/gadget/mainline/Android.bp
-index 286b0b0..09707ae 100644
---- a/interfaces/usb/gadget/mainline/Android.bp
-+++ b/interfaces/usb/gadget/mainline/Android.bp
-@@ -55,6 +55,7 @@ cc_binary {
- prebuilt_etc {
-     name: "android.hardware.usb.gadget-service.mainline.rc",
-     src: "android.hardware.usb.gadget-service.mainline.rc",
-+    sub_dir: "init",
-     installable: false,
- }
- 
 diff --git a/interfaces/usb/gadget/mainline/UsbGadget.cpp b/interfaces/usb/gadget/mainline/UsbGadget.cpp
 index ce3c0ff..d4a5f26 100644
 --- a/interfaces/usb/gadget/mainline/UsbGadget.cpp
