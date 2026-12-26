@@ -85,4 +85,4 @@ S22FLIP_LOCAL_DEBUG_CMDLINE := audit=0
 | `hardware-mainline-common.patch` | 音频 HAL 补 `<sched.h>`；修复 USB Gadget HAL rc 在 `sys.usb.configfs=2` 下直接启动服务（保持位于 `/etc/` 以被 `init` 的 `/apex/*/etc/*rc` 扫描），以及 `GadgetFunction::NONE` 成功回调误返回 `-1` |
 | `packages-modules-Wifi.patch` | 在 `ActiveModeWarden` 的 `CMD_STA_START_FAILURE` 分支增加有界重试（最多 6 次、间隔 4 秒），避免开机时 `wcn36xx`/`wlan0` 尚未就绪导致 Wi-Fi 永久退回 `DisabledState` |
 | `system-vold.patch` | 补充 `<algorithm>` 头文件 |
-| `kernel-cat-s22flip.patch` | 基于 Linux `v7.3.11` 的全部板级改动（49 个修改文件 + 22 个新增文件） |
+| `kernel-cat-s22flip.patch` | 基于 Linux `v7.3.11` 的全部板级改动（50 个修改文件 + 22 个新增文件；含 `pm8916_lbc` `usb_vbus` 唤醒中断） |
