@@ -1713,6 +1713,38 @@ index b279f79f3..a8b98f413 100644
  };
  
  static irqreturn_t pm8916_bms_vm_fifo_update_done_irq(int irq, void *data)
+diff --git a/drivers/power/supply/pm8916_lbc.c b/drivers/power/supply/pm8916_lbc.c
+index 6910b8c24..911f36c06 100644
+--- a/drivers/power/supply/pm8916_lbc.c
++++ b/drivers/power/supply/pm8916_lbc.c
+@@ -12,6 +12,7 @@
+ #include <linux/slab.h>
+ #include <linux/delay.h>
+ #include <linux/interrupt.h>
++#include <linux/pm_wakeup.h>
+ #include <linux/extcon-provider.h>
+ 
+ /* Two bytes: type + subtype */
+@@ -186,6 +187,7 @@ static irqreturn_t pm8916_lbc_charger_state_changed_irq(int irq, void *data)
+ 		return IRQ_HANDLED;
+ 
+ 	chg->online = !!(tmp & PM8916_LBC_USB_USBIN_VALID);
++	pm_wakeup_event(&chg->charger->dev, 2000);
+ 	extcon_set_state_sync(chg->edev, EXTCON_USB, chg->online);
+ 
+ 	power_supply_changed(chg->charger);
+@@ -335,6 +337,11 @@ static int pm8916_lbc_charger_probe(struct platform_device *pdev)
+ 	if (ret)
+ 		return ret;
+ 
++	/* pmic_arb sets IRQCHIP_MASK_ON_SUSPEND; wake SoC on USB VBUS plug/unplug. */
++	ret = enable_irq_wake(irq);
++	if (ret)
++		dev_warn(dev, "Failed to enable usb_vbus wake IRQ: %d\n", ret);
++
+ 	ret = regmap_read(chg->regmap, chg->reg[LBC_USB] + PM8916_INT_RT_STS, &tmp);
+ 	if (ret)
+ 		goto comm_error;
 diff --git a/drivers/remoteproc/qcom_q6v5_mss.c b/drivers/remoteproc/qcom_q6v5_mss.c
 index 2f71ed2fe..e8c06d998 100644
 --- a/drivers/remoteproc/qcom_q6v5_mss.c
