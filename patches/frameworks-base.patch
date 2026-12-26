@@ -12,3 +12,17 @@ index 912d0a140..8a4bcf666 100644
                      stopPriorityNotificationLight();
                  }
              }
+diff --git a/services/usb/java/com/android/server/usb/UsbService.java b/services/usb/java/com/android/server/usb/UsbService.java
+index ce7ae67f7..5892c60c5 100644
+--- a/services/usb/java/com/android/server/usb/UsbService.java
++++ b/services/usb/java/com/android/server/usb/UsbService.java
+@@ -239,7 +239,8 @@ public class UsbService extends IUsbManager.Stub {
+             mAuthManager = new UsbAuthManager(context, mUserManager, mHostManager);
+             mHostManager.setAuthManager(mAuthManager);
+         }
+-        if (new File("/sys/class/android_usb").exists()) {
++        if (new File("/sys/class/android_usb").exists()
++                || SystemProperties.getInt("sys.usb.configfs", 0) > 0) {
+             mDeviceManager = new UsbDeviceManager(context, mAlsaManager, mSettingsManager,
+                     mPermissionManager);
+         }

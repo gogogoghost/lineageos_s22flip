@@ -80,7 +80,7 @@ S22FLIP_LOCAL_DEBUG_CMDLINE := audit=0
 | `external-mesa.patch` | 支持 `BOARD_MESA3D_HOST_TOOLS_DIR`、补充 `<type_traits>`、修正 `msm` 的 `kms_swrast` 回退与 `fd3` 着色器问题 |
 | `external-minigbm-upstream.patch` | 适配 `gbm_mesa` 缓冲分配与导入 |
 | `external-v4l2_codec2.patch` | 适配 Venus V4L2 编码器参数 |
-| `frameworks-base.patch` | 修复无通知灯实现时 `NotificationAttentionHelper` 空指针 |
+| `frameworks-base.patch` | 修复无通知灯实现时 `NotificationAttentionHelper` 空指针；允许 `UsbService` 在 `sys.usb.configfs > 0` 时初始化 `UsbDeviceManager`（主线内核无 `/sys/class/android_usb`） |
 | `hardware-interfaces.patch` | 移除 `libminradio` 默认 ASan/UBSan/Fuzzer 插桩以节省内存与编译开销 |
 | `hardware-mainline-common.patch` | 音频 HAL 补 `<sched.h>`；修复 USB Gadget HAL rc 在 `sys.usb.configfs=2` 下直接启动服务（保持位于 `/etc/` 以被 `init` 的 `/apex/*/etc/*rc` 扫描），以及 `GadgetFunction::NONE` 成功回调误返回 `-1` |
 | `system-vold.patch` | 补充 `<algorithm>` 头文件 |

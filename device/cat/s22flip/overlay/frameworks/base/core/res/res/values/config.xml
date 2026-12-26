@@ -10,4 +10,7 @@
     <!-- overlay-go enables 16-bit RGB_565 snapshots, which render corrupted
          480x612 ImeScreenshot buffers on Adreno 306 (freedreno FD306A). -->
     <bool name="config_use16BitTaskSnapshotPixelFormat">false</bool>
+    <!-- Mainline Linux 7.3 exposes /sys/class/udc/<controller>/state instead of
+         legacy /sys/class/android_usb/android0/state. -->
+    <bool name="config_enableUdcSysfsUsbStateUpdate">true</bool>
 </resources>
