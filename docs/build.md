@@ -51,6 +51,8 @@ S22FLIP_LOCAL_DEBUG_CMDLINE := audit=0
 
 如需临时调试，可在 `S22FLIP_LOCAL_DEBUG_CMDLINE` 中按需加入调试参数；正式 `user` 封板保持 `audit=0`。
 
+如需自动打包扬声器功放 `AW88194` 的校准固件 `aw881xx_acf.bin`（**不要提交到仓库**），请在构建前将其放到 `$android_root/.local/fw/aw881xx_acf.bin`；`device.mk` 检测到该文件后会自动打入 `/vendor/firmware/aw881xx_acf.bin`，确保清空 `/data` 后外放仍正常工作。
+
 ## 生成静默 `lk2nd` 并构建镜像
 
 ```sh

@@ -28,7 +28,7 @@ done
 for f in a300_pm4.fw a300_pfp.fw; do
     [ -e "/vendor/firmware/qcom/$f" ] && ln -sf "/vendor/firmware/qcom/$f" "$FW_TARGET/qcom/$f"
 done
-for f in /data/vendor/firmware/aw881xx_acf.bin /vendor/firmware/aw881xx_acf.bin; do
+for f in /vendor/firmware/aw881xx_acf.bin /data/vendor/firmware/aw881xx_acf.bin; do
     if [ -e "$f" ]; then
         ln -sf "$f" "$FW_TARGET/aw881xx_acf.bin"
         break

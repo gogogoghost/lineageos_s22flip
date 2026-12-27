@@ -62,6 +62,7 @@ PRODUCT_COPY_FILES += \
     $(S22FLIP_DEVICE_PATH)/configs/ucm2/HiFi.conf:$(TARGET_COPY_OUT_VENDOR)/etc/alsa/ucm2/conf.d/cats22flip/HiFi.conf \
     $(S22FLIP_DEVICE_PATH)/configs/ucm2/cat-s22flip.conf:$(TARGET_COPY_OUT_VENDOR)/etc/alsa/ucm2/conf.d/cat-s22flip/cat-s22flip.conf \
     $(S22FLIP_DEVICE_PATH)/configs/ucm2/HiFi.conf:$(TARGET_COPY_OUT_VENDOR)/etc/alsa/ucm2/conf.d/cat-s22flip/HiFi.conf \
+    $(foreach f,$(wildcard .local/fw/aw881xx_acf.bin),$(f):$(TARGET_COPY_OUT_VENDOR)/firmware/$(notdir $(f))) \
     frameworks/native/data/etc/android.hardware.telephony.calling.xml:$(TARGET_COPY_OUT_VENDOR)/etc/permissions/android.hardware.telephony.calling.xml \
     frameworks/native/data/etc/android.hardware.telephony.data.xml:$(TARGET_COPY_OUT_VENDOR)/etc/permissions/android.hardware.telephony.data.xml \
     frameworks/native/data/etc/android.hardware.telephony.gsm.xml:$(TARGET_COPY_OUT_VENDOR)/etc/permissions/android.hardware.telephony.gsm.xml \
