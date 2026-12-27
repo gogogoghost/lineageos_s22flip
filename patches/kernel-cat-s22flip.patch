@@ -1636,6 +1636,76 @@ index 79acf7c1e..64561cae0 100644
  		inst->input_buf_size = sizes[0];
  		break;
  	case V4L2_BUF_TYPE_VIDEO_CAPTURE_MPLANE:
+diff --git a/drivers/net/wireless/ath/wcn36xx/main.c b/drivers/net/wireless/ath/wcn36xx/main.c
+index ad8a4bd91..11ffc724a 100644
+--- a/drivers/net/wireless/ath/wcn36xx/main.c
++++ b/drivers/net/wireless/ath/wcn36xx/main.c
+@@ -896,7 +896,8 @@ static void wcn36xx_bss_info_changed(struct ieee80211_hw *hw,
+ 			 * place where AID is available.
+ 			 */
+ 			wcn36xx_smd_config_sta(wcn, vif, sta);
+-			if (vif->type == NL80211_IFTYPE_STATION)
++			if (vif->type == NL80211_IFTYPE_STATION &&
++			    wcn->rf_id != RF_IRIS_WCN3620)
+ 				wcn36xx_smd_add_beacon_filter(wcn, vif);
+ 			wcn36xx_enable_keep_alive_null_packet(wcn, vif);
+ 		} else {
+@@ -1426,7 +1427,12 @@ static int wcn36xx_init_ieee80211(struct wcn36xx *wcn)
+ 
+ 	ieee80211_hw_set(wcn->hw, TIMING_BEACON_ONLY);
+ 	ieee80211_hw_set(wcn->hw, AMPDU_AGGREGATION);
+-	ieee80211_hw_set(wcn->hw, SUPPORTS_PS);
++	/*
++	 * BMPS causes severe packet loss and beacon-interval latency spikes
++	 * on WCN3620 with stock Prima NV firmware.
++	 */
++	if (wcn->rf_id != RF_IRIS_WCN3620)
++		ieee80211_hw_set(wcn->hw, SUPPORTS_PS);
+ 	ieee80211_hw_set(wcn->hw, SIGNAL_DBM);
+ 	ieee80211_hw_set(wcn->hw, HAS_RATE_CONTROL);
+ 	ieee80211_hw_set(wcn->hw, SINGLE_SCAN_ON_ALL_BANDS);
+diff --git a/drivers/net/wireless/ath/wcn36xx/smd.c b/drivers/net/wireless/ath/wcn36xx/smd.c
+index c0b477345..37e74122e 100644
+--- a/drivers/net/wireless/ath/wcn36xx/smd.c
++++ b/drivers/net/wireless/ath/wcn36xx/smd.c
+@@ -63,8 +63,8 @@ static struct wcn36xx_cfg_val wcn36xx_cfg_vals[] = {
+ 	WCN36XX_CFG_VAL(DEFAULT_RATE_INDEX_5GHZ, 5),
+ 	WCN36XX_CFG_VAL(MAX_BA_SESSIONS, 40),
+ 	WCN36XX_CFG_VAL(PS_DATA_INACTIVITY_TIMEOUT, 200),
+-	WCN36XX_CFG_VAL(PS_ENABLE_BCN_FILTER, 1),
+-	WCN36XX_CFG_VAL(PS_ENABLE_RSSI_MONITOR, 1),
++	WCN36XX_CFG_VAL(PS_ENABLE_BCN_FILTER, 0),
++	WCN36XX_CFG_VAL(PS_ENABLE_RSSI_MONITOR, 0),
+ 	WCN36XX_CFG_VAL(NUM_BEACON_PER_RSSI_AVERAGE, 20),
+ 	WCN36XX_CFG_VAL(STATS_PERIOD, 10),
+ 	WCN36XX_CFG_VAL(CFP_MAX_DURATION, 30000),
+@@ -2380,7 +2380,9 @@ int wcn36xx_smd_feature_caps_exchange(struct wcn36xx *wcn)
+ 	mutex_lock(&wcn->hal_mutex);
+ 	INIT_HAL_MSG(msg_body, WCN36XX_HAL_FEATURE_CAPS_EXCHANGE_REQ);
+ 
+-	wcn36xx_firmware_set_feat_caps(msg_body.feat_caps, STA_POWERSAVE);
++	/* Keep WCN3620 out of firmware STA power save to avoid beacon loss / jitter. */
++	if (wcn->rf_id != RF_IRIS_WCN3620)
++		wcn36xx_firmware_set_feat_caps(msg_body.feat_caps, STA_POWERSAVE);
+ 	if (wcn->rf_id == RF_IRIS_WCN3680) {
+ 		wcn36xx_firmware_set_feat_caps(msg_body.feat_caps, DOT11AC);
+ 		wcn36xx_firmware_set_feat_caps(msg_body.feat_caps, WLAN_CH144);
+@@ -2657,8 +2659,13 @@ static int wcn36xx_smd_tx_compl_ind(struct wcn36xx *wcn, void *buf, size_t len)
+ {
+ 	struct wcn36xx_hal_tx_compl_ind_msg *rsp = buf;
+ 
+-	if (len != sizeof(*rsp)) {
+-		wcn36xx_warn("Bad TX complete indication\n");
++	/*
++	 * Prima CNSS-PR-4-0-3 (WCN3620) appends an extra trailing u32 word
++	 * (len=16 vs sizeof(*rsp)=12). Rejecting len != sizeof(*rsp) drops
++	 * the ACK indication and stalls all TX queues for 100 ms (HZ/10).
++	 */
++	if (len < sizeof(*rsp)) {
++		wcn36xx_warn("Bad TX complete indication len=%zu\n", len);
+ 		return -EIO;
+ 	}
+ 
 diff --git a/drivers/net/wireless/ath/wcn36xx/txrx.c b/drivers/net/wireless/ath/wcn36xx/txrx.c
 index 882699879..122093f90 100644
 --- a/drivers/net/wireless/ath/wcn36xx/txrx.c
@@ -2191,10 +2261,10 @@ index 000000000..92d808a5f
 +};
 diff --git a/arch/arm64/boot/dts/qcom/qm215-cat-s22flip.dts b/arch/arm64/boot/dts/qcom/qm215-cat-s22flip.dts
 new file mode 100644
-index 000000000..6fd695be9
+index 000000000..b0a6cdd9e
 --- /dev/null
 +++ b/arch/arm64/boot/dts/qcom/qm215-cat-s22flip.dts
-@@ -0,0 +1,1394 @@
+@@ -0,0 +1,1395 @@
 +// SPDX-License-Identifier: GPL-2.0-only
 +/dts-v1/;
 +
@@ -2746,6 +2816,7 @@ index 000000000..6fd695be9
 +		wcnss_pa: l9 {
 +			regulator-min-microvolt = <3000000>;
 +			regulator-max-microvolt = <3300000>;
++			regulator-allow-set-load;
 +		};
 +
 +		vreg_l10: l10 {

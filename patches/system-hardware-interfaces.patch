@@ -1,0 +1,29 @@
+diff --git a/suspend/aidl/default/SystemSuspend.cpp b/suspend/aidl/default/SystemSuspend.cpp
+index 5e16eba..402b0ac 100644
+--- a/suspend/aidl/default/SystemSuspend.cpp
++++ b/suspend/aidl/default/SystemSuspend.cpp
+@@ -428,14 +428,19 @@ void SystemSuspend::initAutosuspendLocked() {
+                 PLOG(VERBOSE) << "error writing to /sys/power/state";
+             }
+ 
+-            struct SuspendTime suspendTime = readSuspendTime(mSuspendTimeFd);
++            struct SuspendTime suspendTime =
++                (mSuspendTimeFd >= 0) ? readSuspendTime(mSuspendTimeFd) : SuspendTime{0ns, 0ns};
+             updateSleepTime(success, suspendTime);
+ 
+-            std::vector<std::string> wakeupReasons = readWakeupReasons(mWakeupReasonsFd);
+-            if (wakeupReasons == std::vector<std::string>({kUnknownWakeup})) {
+-                LOG(INFO) << "Unknown/empty wakeup reason. Re-opening wakeup_reason file.";
++            std::vector<std::string> wakeupReasons = {kUnknownWakeup};
++            if (mWakeupReasonsFd >= 0) {
++                wakeupReasons = readWakeupReasons(mWakeupReasonsFd);
++                if (wakeupReasons == std::vector<std::string>({kUnknownWakeup})) {
++                    LOG(INFO) << "Unknown/empty wakeup reason. Re-opening wakeup_reason file.";
+ 
+-                mWakeupReasonsFd = reopenFileUsingFd(mWakeupReasonsFd.get(), O_CLOEXEC | O_RDONLY);
++                    mWakeupReasonsFd =
++                        reopenFileUsingFd(mWakeupReasonsFd.get(), O_CLOEXEC | O_RDONLY);
++                }
+             }
+             mWakeupList.update(wakeupReasons);
+ 

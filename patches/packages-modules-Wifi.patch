@@ -1,3 +1,18 @@
+diff --git a/service/ServiceWifiResources/res/values/config.xml b/service/ServiceWifiResources/res/values/config.xml
+index df17dbc..7684d81 100644
+--- a/service/ServiceWifiResources/res/values/config.xml
++++ b/service/ServiceWifiResources/res/values/config.xml
+@@ -826,8 +826,8 @@
+     <integer translatable="false" name="config_wifiChannelUtilizationOverride5g">15</integer>
+     <integer translatable="false" name="config_wifiChannelUtilizationOverride6g">10</integer>
+ 
+-    <!-- Enable WPA2 to WPA3 auto-upgrade -->
+-    <bool translatable="false" name="config_wifiSaeUpgradeEnabled">true</bool>
++    <!-- Enable WPA2 to WPA3 auto-upgrade (disabled: wcn36xx lacks PMF/BIP AES-CMAC) -->
++    <bool translatable="false" name="config_wifiSaeUpgradeEnabled">false</bool>
+ 
+     <!-- Enable WPA2 to WPA3 auto-upgrade offload to capable Driver/Firmware -->
+     <bool translatable="false" name="config_wifiSaeUpgradeOffloadEnabled">false</bool>
 diff --git a/service/java/com/android/server/wifi/ActiveModeWarden.java b/service/java/com/android/server/wifi/ActiveModeWarden.java
 index 606f151..61d958d 100644
 --- a/service/java/com/android/server/wifi/ActiveModeWarden.java

@@ -80,9 +80,12 @@ S22FLIP_LOCAL_DEBUG_CMDLINE := audit=0
 | `external-mesa.patch` | 支持 `BOARD_MESA3D_HOST_TOOLS_DIR`、补充 `<type_traits>`、修正 `msm` 的 `kms_swrast` 回退与 `fd3` 着色器问题 |
 | `external-minigbm-upstream.patch` | 适配 `gbm_mesa` 缓冲分配与导入 |
 | `external-v4l2_codec2.patch` | 适配 Venus V4L2 编码器参数 |
+| `frameworks-av.patch` | `Codec2Client::_CreateFromIndex` 中将 `baseStore->getConfigurable()` 失败的 `CHECK` 改为错误日志并返回 `nullptr`，避免启动阶段 `system_server` 竞态崩溃 |
 | `frameworks-base.patch` | 修复无通知灯实现时 `NotificationAttentionHelper` 空指针；允许 `UsbService` 在 `sys.usb.configfs > 0` 时初始化 `UsbDeviceManager`（主线内核无 `/sys/class/android_usb`） |
 | `hardware-interfaces.patch` | 移除 `libminradio` 默认 ASan/UBSan/Fuzzer 插桩以节省内存与编译开销 |
 | `hardware-mainline-common.patch` | 音频 HAL 补 `<sched.h>`；修复 USB Gadget HAL rc 在 `sys.usb.configfs=2` 下直接启动服务（保持位于 `/etc/` 以被 `init` 的 `/apex/*/etc/*rc` 扫描），以及 `GadgetFunction::NONE` 成功回调误返回 `-1` |
-| `packages-modules-Wifi.patch` | 在 `ActiveModeWarden` 的 `CMD_STA_START_FAILURE` 分支增加有界重试（最多 6 次、间隔 4 秒），避免开机时 `wcn36xx`/`wlan0` 尚未就绪导致 Wi-Fi 永久退回 `DisabledState` |
+| `packages-modules-Wifi.patch` | 在 `ActiveModeWarden` 的 `CMD_STA_START_FAILURE` 分支增加有界重试（最多 6 次、间隔 4 秒），避免开机时 `wcn36xx`/`wlan0` 尚未就绪导致 Wi-Fi 永久退回 `DisabledState`；关闭 `config_wifiSaeUpgradeEnabled`，避免 `wcn36xx`（无 PMF/BIP `AES-CMAC`）连接 WPA2/WPA3 混合热点时被自动升级到 `SAE` 触发 `status_code=31` 拒连 |
+| `system-core.patch` | `libcutils/ashmem-dev.cpp` 的 `is_memfd_fd()` 在 `readlink("/proc/self/fd/...")` 被沙箱（如 WebView `isolated_app`）以 `EPERM`/`EACCES` 拦截时回退至 `fcntl(F_GET_SEALS)` 并保留大小封印检查，修复浏览器/WebView 黑屏与 `ashmem` 日志刷屏；仅告警一次缺少 `/dev/ashmem*` |
+| `system-hardware-interfaces.patch` | `SystemSuspend` 读取 `mSuspendTimeFd` / `mWakeupReasonsFd` 前增加 `>= 0` 检查，消除唤醒时无意义报错日志 |
 | `system-vold.patch` | 补充 `<algorithm>` 头文件 |
-| `kernel-cat-s22flip.patch` | 基于 Linux `v7.3.11` 的全部板级改动（50 个修改文件 + 22 个新增文件；含 `pm8916_lbc` `usb_vbus` 唤醒中断） |
+| `kernel-cat-s22flip.patch` | 基于 Linux `v7.3.11` 的全部板级改动（52 个修改文件 + 22 个新增文件；含 `pm8916_lbc` `usb_vbus` 唤醒中断、`wcnss_pa: l9` `regulator-allow-set-load;`、`wcn36xx` 禁用 WCN3620 固件/驱动 PS 与 beacon filter 以及 `tx_compl_ind` `len=16` 兼容修复） |

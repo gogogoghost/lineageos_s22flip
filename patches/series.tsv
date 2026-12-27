@@ -6,9 +6,12 @@ external/mesa	2c12989b531c01816fdcf20c0e48135649bf27aa	patches/external-mesa.pat
 external/minigbm-upstream	b9132553f721ad5798d2ef6da958becf6f6f0d3a	patches/external-minigbm-upstream.patch
 external/skia	508606366e71a3daa933a4e08bc49b84e387ec18	patches/external-skia.patch
 external/v4l2_codec2	6685af1c65467d0b550d7b904418f65059bc3cbb	patches/external-v4l2_codec2.patch
+frameworks/av	a4cbc7eac824fcf845a8115d23b76807e94fa8d3	patches/frameworks-av.patch
 frameworks/base	a13cf5bff16adc794aabde96c1855f2851fcbd4f	patches/frameworks-base.patch
 hardware/interfaces	a0221f11248a924532444fc7de85d41998b9fe1e	patches/hardware-interfaces.patch
 hardware/mainline/common	6756f564191965dc918b4ac127f4c5242778c70a	patches/hardware-mainline-common.patch
 packages/modules/Wifi	a037b186db71f3a2de964875925f026842c24d6f	patches/packages-modules-Wifi.patch
+system/core	65d661b1a536701e8b118be4e9728d7b5ca727c9	patches/system-core.patch
+system/hardware/interfaces	9c3469aa3d4aeec5b2bc8e8ae8fdb4437dab4edb	patches/system-hardware-interfaces.patch
 system/vold	98ced3cebfbd68ac216f0ed2a13e450fe237363c	patches/system-vold.patch
 kernel/cat/s22flip	5e357b17c0c27529e0b1b9f1cf9abac3050b4d6f	patches/kernel-cat-s22flip.patch

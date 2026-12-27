@@ -1,0 +1,61 @@
+diff --git a/libcutils/ashmem-dev.cpp b/libcutils/ashmem-dev.cpp
+index 4d3a70a..a2c0219 100644
+--- a/libcutils/ashmem-dev.cpp
++++ b/libcutils/ashmem-dev.cpp
+@@ -123,6 +123,7 @@ static std::string get_ashmem_device_path() {
+ }
+ 
+ static bool __init_ashmem_rdev() {
++    static bool warned_missing = false;
+     const std::string ashmem_device_path = get_ashmem_device_path();
+     if (ashmem_device_path.empty()) {
+         return false;
+@@ -130,7 +131,14 @@ static bool __init_ashmem_rdev() {
+ 
+     struct stat st;
+     if (TEMP_FAILURE_RETRY(stat(ashmem_device_path.c_str(), &st)) == -1) {
+-        ALOGE("Unable to stat ashmem device: %m");
++        if (errno == ENOENT) {
++            if (!warned_missing) {
++                ALOGW("ashmem device %s not present (memfd-only kernel)", ashmem_device_path.c_str());
++                warned_missing = true;
++            }
++        } else {
++            ALOGE("Unable to stat ashmem device: %m");
++        }
+         return false;
+     }
+     if (!S_ISCHR(st.st_mode)) {
+@@ -197,22 +205,26 @@ static int __ashmem_check_failure(int fd, int result) {
+ static bool is_memfd_fd(int fd) {
+     std::string fd_path = android::base::StringPrintf("/proc/self/fd/%d", fd);
+     std::string result;
+-    if (!android::base::Readlink(fd_path, &result)) {
++    if (android::base::Readlink(fd_path, &result)) {
++        if (!result.starts_with("/memfd:")) {
++            return false;
++        }
++    } else if (errno != EPERM && errno != EACCES) {
+         ALOGE("readlink(%s) failed: %m", fd_path.c_str());
+         return false;
+     }
+ 
+-    if (!result.starts_with("/memfd:")) {
+-        return false;
+-    }
+-
+     // b/498720726: Ensure that the memfd has the same restrictions on its size that an ashmem fd
+     // would. Otherwise, memfds that aren't sealed against size changes can be treated as valid
+     // ashmem fds. The size of the memory associated with those fds can then be changed while a
+     // process is using it, leading to time of check to time of use issues.
++    // When readlink is blocked by a sandbox (e.g. WebView isolated_app), F_GET_SEALS still
++    // succeeds only on memfd descriptors, preserving both correctness and the size-seal check.
+     int seals = fcntl(fd, F_GET_SEALS);
+     if (seals == -1) {
+-        ALOGE("is_memfd_fd(%d): F_GET_SEALS failed: %m", fd);
++        if (errno != EINVAL) {
++            ALOGE("is_memfd_fd(%d): F_GET_SEALS failed: %m", fd);
++        }
+         return false;
+     }
+ 
