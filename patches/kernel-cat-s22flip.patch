@@ -1665,7 +1665,7 @@ index ad8a4bd91..11ffc724a 100644
  	ieee80211_hw_set(wcn->hw, HAS_RATE_CONTROL);
  	ieee80211_hw_set(wcn->hw, SINGLE_SCAN_ON_ALL_BANDS);
 diff --git a/drivers/net/wireless/ath/wcn36xx/smd.c b/drivers/net/wireless/ath/wcn36xx/smd.c
-index c0b477345..37e74122e 100644
+index c0b477345..58f38b3cc 100644
 --- a/drivers/net/wireless/ath/wcn36xx/smd.c
 +++ b/drivers/net/wireless/ath/wcn36xx/smd.c
 @@ -63,8 +63,8 @@ static struct wcn36xx_cfg_val wcn36xx_cfg_vals[] = {
@@ -1679,7 +1679,73 @@ index c0b477345..37e74122e 100644
  	WCN36XX_CFG_VAL(NUM_BEACON_PER_RSSI_AVERAGE, 20),
  	WCN36XX_CFG_VAL(STATS_PERIOD, 10),
  	WCN36XX_CFG_VAL(CFP_MAX_DURATION, 30000),
-@@ -2380,7 +2380,9 @@ int wcn36xx_smd_feature_caps_exchange(struct wcn36xx *wcn)
+@@ -222,7 +222,8 @@ static inline u8 is_cap_supported(unsigned long caps, unsigned long flag)
+ 	return caps & flag ? 1 : 0;
+ }
+ 
+-static void wcn36xx_smd_set_bss_ht_params(struct ieee80211_vif *vif,
++static void wcn36xx_smd_set_bss_ht_params(struct wcn36xx *wcn,
++		struct ieee80211_vif *vif,
+ 		struct ieee80211_sta *sta,
+ 		struct wcn36xx_hal_config_bss_params *bss_params)
+ {
+@@ -230,8 +231,14 @@ static void wcn36xx_smd_set_bss_ht_params(struct ieee80211_vif *vif,
+ 		unsigned long caps = sta->deflink.ht_cap.cap;
+ 
+ 		bss_params->ht = sta->deflink.ht_cap.ht_supported;
+-		bss_params->tx_channel_width_set = is_cap_supported(caps,
+-			IEEE80211_HT_CAP_SUP_WIDTH_20_40);
++		/*
++		 * Prima CNSS-PR-4-0-3 (WCN3620) drops 50-100% of frames on
++		 * HT20-only APs when tx_channel_width_set is 0; keep it 1
++		 * while ext_channel/secondary_channel_offset follow the AP.
++		 */
++		bss_params->tx_channel_width_set =
++			(wcn->rf_id == RF_IRIS_WCN3620) ? 1 :
++			is_cap_supported(caps, IEEE80211_HT_CAP_SUP_WIDTH_20_40);
+ 		bss_params->lsig_tx_op_protection_full_support =
+ 			is_cap_supported(caps,
+ 					 IEEE80211_HT_CAP_LSIG_TXOP_PROT);
+@@ -256,15 +263,17 @@ wcn36xx_smd_set_bss_vht_params(struct ieee80211_vif *vif,
+ 		bss->vht_capable = 1;
+ }
+ 
+-static void wcn36xx_smd_set_sta_ht_params(struct ieee80211_sta *sta,
++static void wcn36xx_smd_set_sta_ht_params(struct wcn36xx *wcn,
++		struct ieee80211_sta *sta,
+ 		struct wcn36xx_hal_config_sta_params *sta_params)
+ {
+ 	if (sta->deflink.ht_cap.ht_supported) {
+ 		unsigned long caps = sta->deflink.ht_cap.cap;
+ 
+ 		sta_params->ht_capable = sta->deflink.ht_cap.ht_supported;
+-		sta_params->tx_channel_width_set = is_cap_supported(caps,
+-			IEEE80211_HT_CAP_SUP_WIDTH_20_40);
++		sta_params->tx_channel_width_set =
++			(wcn->rf_id == RF_IRIS_WCN3620) ? 1 :
++			is_cap_supported(caps, IEEE80211_HT_CAP_SUP_WIDTH_20_40);
+ 		sta_params->lsig_txop_protection = is_cap_supported(caps,
+ 			IEEE80211_HT_CAP_LSIG_TXOP_PROT);
+ 
+@@ -409,7 +418,7 @@ static void wcn36xx_smd_set_sta_params(struct wcn36xx *wcn,
+ 		sta_params->wmm_enabled = sta->wme;
+ 		sta_params->max_sp_len = sta->max_sp;
+ 		sta_params->aid = sta_priv->aid;
+-		wcn36xx_smd_set_sta_ht_params(sta, sta_params);
++		wcn36xx_smd_set_sta_ht_params(wcn, sta, sta_params);
+ 		memcpy(&sta_params->supported_rates, &sta_priv->supported_rates,
+ 			sizeof(struct wcn36xx_hal_supported_rates));
+ 	} else {
+@@ -1573,7 +1582,7 @@ static void wcn36xx_smd_set_bss_params(struct wcn36xx *wcn,
+ 	bss->beacon_interval = vif->bss_conf.beacon_int;
+ 	bss->dtim_period = vif_priv->dtim_period;
+ 
+-	wcn36xx_smd_set_bss_ht_params(vif, sta, bss);
++	wcn36xx_smd_set_bss_ht_params(wcn, vif, sta, bss);
+ 
+ 	bss->oper_channel = WCN36XX_HW_CHANNEL(wcn);
+ 
+@@ -2380,7 +2389,9 @@ int wcn36xx_smd_feature_caps_exchange(struct wcn36xx *wcn)
  	mutex_lock(&wcn->hal_mutex);
  	INIT_HAL_MSG(msg_body, WCN36XX_HAL_FEATURE_CAPS_EXCHANGE_REQ);
  
@@ -1690,7 +1756,7 @@ index c0b477345..37e74122e 100644
  	if (wcn->rf_id == RF_IRIS_WCN3680) {
  		wcn36xx_firmware_set_feat_caps(msg_body.feat_caps, DOT11AC);
  		wcn36xx_firmware_set_feat_caps(msg_body.feat_caps, WLAN_CH144);
-@@ -2657,8 +2659,13 @@ static int wcn36xx_smd_tx_compl_ind(struct wcn36xx *wcn, void *buf, size_t len)
+@@ -2657,8 +2668,13 @@ static int wcn36xx_smd_tx_compl_ind(struct wcn36xx *wcn, void *buf, size_t len)
  {
  	struct wcn36xx_hal_tx_compl_ind_msg *rsp = buf;
  

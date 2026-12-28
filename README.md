@@ -13,7 +13,7 @@
 | 视频硬解/硬编 | Venus V4L2 硬件编解码（H.264 / VP8 / HEVC 解码，H.264 编码） |
 | 摄像头 | GC5035（后置 5MP）与 GC02M2（前置 2MP），经 CAMSS + 自定义 Camera HAL 预览与拍照 |
 | 音频与通话 | AW88194 功放、QDSP6 / `q6voice` 语音通路与自定义 AIDL Radio HAL（通话、短信、移动数据 `wwan0`） |
-| 无线与传感器 | 已验证：WCN3620 Wi-Fi / 蓝牙（`ActiveModeWarden` 修复开机 `CMD_STA_START_FAILURE` 竞态，重启后自动重连；修复 `wcn36xx` `tx_compl_ind` `len=16` 100 ms 队列锁死与 `l9` 电源 `regulator-allow-set-load;`、禁用 WCN3620 PS/beacon filter 及 `config_wifiSaeUpgradeEnabled` 以兼容 WPA2/WPA3 混合热点，干净 2.4 GHz 信道实测 0% 丢包 / 8 ms 级延迟）、STK8BA50 加速度计与 STK3310 光距传感器（已关闭无用自动旋转持续轮询以省 CPU） |
+| 无线与传感器 | 已验证：WCN3620 Wi-Fi / 蓝牙（`ActiveModeWarden` 修复开机 `CMD_STA_START_FAILURE` 竞态，重启后自动重连；修复 `wcn36xx` `tx_compl_ind` `len=16` 100 ms 队列锁死、`l9` 电源 `regulator-allow-set-load;`、`tx_channel_width_set=1` 规避 WCN3620 HT20-only AP 50–100% 丢包缺陷、禁用 WCN3620 PS/beacon filter 及 `config_wifiSaeUpgradeEnabled` 兼容 WPA2/WPA3 混合热点；实测宿主机 HT20/11ax/ch6/ch1 全部 `1400B` 0% 丢包、HTTP `5.0–5.6 MB/s`，真实路由器 `YYY` `0%` 丢包、`1.56 MB/s`）、STK8BA50 加速度计与 STK3310 光距传感器（已关闭无用自动旋转持续轮询以省 CPU） |
 | 浏览器与 WebView | 已验证：修复 `libcutils/ashmem-dev.cpp` 在 `isolated_app` 沙箱下无法 `readlink("/proc/self/fd/...")` 导致 WebView 黑屏及 `ashmem` 刷屏的问题，Jelly 正常渲染 Google 等网页 |
 | 键盘与翻盖 | 实体九宫格矩阵键盘、`SW_LID` 翻盖霍尔开关 |
 | 安全与性能 | SELinux Enforcing、本地私钥签名（`release-keys`）、已精简内置冗余应用与启用 LZ4 ZRAM；已修复 `SystemSuspend` 唤醒无效 fd 日志噪音与 `Codec2` 启动竞态 `CHECK` 崩溃 |
@@ -23,7 +23,6 @@
 
 - Wi-Fi 联网检测地址（`NetworkStack`）与默认 NTP 服务器仍沿用 AOSP 默认值（`connectivitycheck.gstatic.com` / `time.android.com`）。
 - 深度休眠下打开翻盖偶发体感延迟亮屏（日志显示从内核上报 `SW_LID=0` 到主屏点亮约 `0.48s`），后续如需进一步优化可排查内核 `dpm_resume()` 耗时。
-- 2.4 GHz 拥塞信道或部分 Wi-Fi 6 路由器（启用 TWT / AX 模式）下 WCN3620 可能出现丢包与高延迟，建议将路由器 2.4 GHz 固定在 1/6/11 空闲信道、20 MHz 频宽并仅启用 WPA2-PSK / 802.11b/g/n。
 
 ## 安装
 

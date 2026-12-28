@@ -90,4 +90,4 @@ S22FLIP_LOCAL_DEBUG_CMDLINE := audit=0
 | `system-core.patch` | `libcutils/ashmem-dev.cpp` 的 `is_memfd_fd()` 在 `readlink("/proc/self/fd/...")` 被沙箱（如 WebView `isolated_app`）以 `EPERM`/`EACCES` 拦截时回退至 `fcntl(F_GET_SEALS)` 并保留大小封印检查，修复浏览器/WebView 黑屏与 `ashmem` 日志刷屏；仅告警一次缺少 `/dev/ashmem*` |
 | `system-hardware-interfaces.patch` | `SystemSuspend` 读取 `mSuspendTimeFd` / `mWakeupReasonsFd` 前增加 `>= 0` 检查，消除唤醒时无意义报错日志 |
 | `system-vold.patch` | 补充 `<algorithm>` 头文件 |
-| `kernel-cat-s22flip.patch` | 基于 Linux `v7.3.11` 的全部板级改动（52 个修改文件 + 22 个新增文件；含 `pm8916_lbc` `usb_vbus` 唤醒中断、`wcnss_pa: l9` `regulator-allow-set-load;`、`wcn36xx` 禁用 WCN3620 固件/驱动 PS 与 beacon filter 以及 `tx_compl_ind` `len=16` 兼容修复） |
+| `kernel-cat-s22flip.patch` | 基于 Linux `v7.3.11` 的全部板级改动（52 个修改文件 + 22 个新增文件；含 `pm8916_lbc` `usb_vbus` 唤醒中断、`wcnss_pa: l9` `regulator-allow-set-load;`、`wcn36xx` 禁用 WCN3620 固件/驱动 PS 与 beacon filter、`tx_compl_ind` `len=16` 兼容修复及 WCN3620 `tx_channel_width_set=1` HT20-only AP 丢包修复） |
